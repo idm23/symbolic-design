@@ -1,0 +1,92 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+
+      - name: Install project
+        run: uv sync --locked
+
+      - name: Run tests
+        run: uv run pytest -ra
+
+  lint:
+    name: ruff and pyright
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          python-version: "3.14"
+          enable-cache: true
+
+      - name: Install project
+        run: uv sync --locked
+
+      - name: Ruff
+        run: uv run ruff check .
+
+      # global and nonlocal are forbidden in every repo (ruff has no rule for nonlocal).
+      - name: No global or nonlocal
+        run: |
+          if git grep -nE '(^|")[[:space:]]*(global|nonlocal)[[:space:]]+[A-Za-z_]' -- '*.py' '*.pyx' '*.pxd' '*.pyi' '*.ipynb'; then
+            echo "global and nonlocal are not allowed: return the value, or keep the state in an object"
+            exit 1
+          fi
+
+      # A longer file is split by topic into a package. Generated code, prose, data and lock files are exempt.
+      - name: No file over 600 lines
+        run: |
+          long=$(git ls-files -z -- '*.py' '*.pyi' '*.pyx' '*.pxd' '*.js' '*.ts' '*.css' '*.html' '*.sh' | xargs -0 -r awk 'FNR == 601 { print FILENAME }')
+          if [ -n "$long" ]; then
+            echo "over 600 lines, split by topic:"
+            echo "$long"
+            exit 1
+          fi
+
+      - name: Pyright
+        run: uv run pyright
+
+  # Single, stable status check to require in branch protection.
+  all-tests:
+    name: all-tests
+    if: always()
+    needs: [test, lint]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to pass
+        run: |
+          if [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.lint.result }}" != "success" ]; then
+            echo "Tests: ${{ needs.test.result }}; lint: ${{ needs.lint.result }}"
+            exit 1
+          fi
