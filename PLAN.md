@@ -59,12 +59,13 @@ Only the first stages are planned in detail.
 
 ### 1. Foundation
 
-- **Algebra boundary.** One module owns every contact with the computer
-  algebra system: exact scalars, polynomial rings over the rationals in named
-  symbols, exact zero and sign tests, side relations such as `c^2 + s^2 = 1`.
-  Nothing else imports SymPy directly, so the algebra system can be replaced.
-- **Symbol kinds.** Design parameters, spatial coordinates and the rest are
-  distinct types, so one cannot stand in for another.
+- **SymPy as the algebra.** Expressions are SymPy expressions, used
+  directly. This layer adds only what SymPy leaves out: a float boundary
+  (a float is read as the decimal it prints as) and exact decisions (whether
+  an expression is zero, later its sign),
+  since SymPy's `==` compares how expressions are written and `simplify` is a
+  heuristic. Side relations such as `c^2 + s^2 = 1` follow. When SymPy
+  strains, alternatives are discussed then.
 - **Conditions.** Parameter domains and validity conditions as a first-class
   value, with exact checking at given values and an "undecided" answer when
   the conditions do not fix a sign.
@@ -150,4 +151,6 @@ Decided when the work reaches them, not before:
   half-extents.
 - Whether to add a property-based testing library.
 - Units, and how a design states them.
-- When the algebra boundary moves from SymPy to a kernel of our own.
+- What replaces SymPy, if it begins to strain.
+- How a solid tells its spatial coordinates from its design parameters:
+  symbols of different kinds, or each solid naming its own coordinates.

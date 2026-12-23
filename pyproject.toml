@@ -19,7 +19,9 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Scientific/Engineering",
 ]
-dependencies = ["sympy>=1.12"]
+# 1.15 is the first SymPy whose arithmetic operators are typed: under 1.14
+# pyright rejects even `x + y`. Move to 1.15.0 when it is released.
+dependencies = ["sympy>=1.15.0rc3"]
 
 [project.urls]
 Homepage = "https://github.com/idm23/symbolic-design"
