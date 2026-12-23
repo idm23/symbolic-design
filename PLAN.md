@@ -74,8 +74,10 @@ Only the first stages are planned in detail.
 ### 2. Denotation
 
 - **Formulas.** Polynomial sign atoms under and, or and not.
+- **Point sets** name their own coordinate symbols; every other symbol in
+  the formula is a parameter.
 - **Exact membership** at rational points, and at symbolic points where the
-  conditions decide it.
+  conditions decide it, answered true, false or undecided.
 - **Transforming a formula** by substitution, tested against composition.
 
 ### 3. Solids, denotation only
@@ -152,5 +154,3 @@ Decided when the work reaches them, not before:
 - Whether to add a property-based testing library.
 - Units, and how a design states them.
 - What replaces SymPy, if it begins to strain.
-- How a solid tells its spatial coordinates from its design parameters:
-  symbols of different kinds, or each solid naming its own coordinates.

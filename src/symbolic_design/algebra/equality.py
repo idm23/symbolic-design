@@ -17,25 +17,7 @@ whether ``e`` and ``pi`` are algebraically independent is an open problem.
 
 import sympy as sp
 
-
-def _rational_symbols(expression: sp.Basic) -> set[sp.Symbol]:
-    """The symbols of a rational function of symbols and pi.
-
-    Raises
-    ------
-    ValueError
-        For an expression with any node other than rationals, symbols, pi,
-        sums, products and integer powers, naming the first such node.
-    """
-    if isinstance(expression, sp.Symbol):
-        return {expression}
-    if isinstance(expression, sp.Rational) or expression is sp.pi:
-        return set()
-    if isinstance(expression, sp.Add | sp.Mul):
-        return set().union(*(_rational_symbols(argument) for argument in expression.args))
-    if isinstance(expression, sp.Pow) and isinstance(expression.exp, sp.Integer):
-        return _rational_symbols(expression.base)
-    raise ValueError(f"{expression} is not a rational function of symbols and pi")
+from symbolic_design.algebra.forms import rational_function_symbols
 
 
 def is_zero(expression: sp.Expr) -> bool:
@@ -49,7 +31,7 @@ def is_zero(expression: sp.Expr) -> bool:
         function or another constant), or when it divides by an expression
         that is itself zero.
     """
-    generators = sorted(_rational_symbols(expression), key=sp.default_sort_key)
+    generators = sorted(rational_function_symbols(expression), key=sp.default_sort_key)
     field = sp.QQ.frac_field(*generators, sp.pi)
     try:
         return field.from_sympy(expression) == field.zero

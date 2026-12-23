@@ -14,6 +14,8 @@ import sympy as sp
 
 #: A number as the kernel accepts it from a user.
 Number: TypeAlias = int | float | Fraction | sp.Rational
+#: A number or an expression, as the kernel accepts a value from a user.
+Value: TypeAlias = Number | sp.Expr
 
 
 def exact(value: Number) -> sp.Rational:
@@ -49,3 +51,16 @@ def _from_fraction(value: Fraction) -> sp.Rational:
     # SymPy types the result as possibly NaN or infinite, which a nonzero denominator rules out.
     assert isinstance(result, sp.Rational)
     return result
+
+
+def as_expression(value: Value) -> sp.Expr:
+    """``value`` as an expression: an expression is kept as it is, and a number is made :func:`exact`.
+
+    Raises
+    ------
+    TypeError
+        As :func:`exact` does, for anything that is neither.
+    """
+    if isinstance(value, sp.Expr):
+        return value
+    return exact(value)

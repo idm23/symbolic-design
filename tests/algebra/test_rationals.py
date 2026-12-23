@@ -7,7 +7,7 @@ from fractions import Fraction
 import pytest
 import sympy as sp
 
-from symbolic_design.algebra.rationals import exact
+from symbolic_design.algebra.rationals import as_expression, exact
 
 
 def _call_untyped(function: Callable[..., object], *arguments: object) -> object:
@@ -51,3 +51,13 @@ def test_anything_else_is_refused(value: object) -> None:
     """Bools, strings, SymPy floats, constants and symbols are not numbers here."""
     with pytest.raises(TypeError, match="not a number"):
         _call_untyped(exact, value)
+
+
+def test_as_expression() -> None:
+    """An expression is kept as it is; a number is made exact, a float read as its decimal."""
+    x = sp.Symbol("x", real=True)
+    assert as_expression(x + 1) == x + 1
+    assert as_expression(0.25) == sp.Rational(1, 4)
+    assert as_expression(3) == sp.Integer(3)
+    with pytest.raises(TypeError, match="not a number"):
+        _call_untyped(as_expression, True)
