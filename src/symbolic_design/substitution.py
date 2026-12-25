@@ -11,11 +11,13 @@ from collections.abc import Mapping
 from typing import TypeVar
 
 import sympy as sp
+from sympy.logic.boolalg import Boolean
 
 from symbolic_design.exact import Value, as_expression
 
-#: What a substitution can be made in: an expression, or a matrix such as a frame.
-Target = TypeVar("Target", sp.Expr, sp.ImmutableMatrix)
+#: What a substitution can be made in: an expression, a condition such as whether a point is in a solid, or a
+#: matrix such as a frame.
+Target = TypeVar("Target", sp.Expr, Boolean, sp.ImmutableMatrix)
 #: The kind of symbol a substitution replaces, so a mapping of a primitive's dimensions (``Dummy``) is accepted.
 Replaced = TypeVar("Replaced", bound=sp.Symbol)
 
@@ -35,6 +37,10 @@ def substitute(target: Target, substitution: Mapping[Replaced, Value]) -> Target
     match target:
         case sp.Expr():
             return _replaced(target, resolved)
+        case Boolean():
+            settled = target.xreplace(resolved)
+            assert isinstance(settled, Boolean), "symbols replaced in a condition leave a condition"
+            return settled
         case sp.ImmutableMatrix():
             return target.applyfunc(lambda entry: _replaced(entry, resolved))
 
