@@ -1,18 +1,19 @@
 """Interactive 3D figures of solids, drawn with Plotly.
 
-A figure shows parts, each placed by a frame, at one choice of sizes: every
-symbol in their sizes and frames is given a value by a substitution. It can
-be turned and zoomed in a notebook, and each part can be hidden from the
-legend.
+A figure shows the parts of an assembly where the assembly places them, at
+one choice of sizes: every symbol in their sizes and frames is given a value
+by a substitution. It can be turned and zoomed in a notebook, and each part
+can be hidden from the legend.
 """
 
 from collections.abc import Mapping
 
 import plotly.graph_objects as go
-import sympy as sp
 
+from symbolic_design.assembly import Assembly
 from symbolic_design.exact import Value
-from symbolic_design.solids.primitives import Primitive
+from symbolic_design.solids.primitives import Box, Cylinder, Primitive, Sphere
+from symbolic_design.solids.solid import Solid
 from symbolic_design.substitution import Replaced
 from symbolic_design.views.mesh import mesh
 
@@ -20,20 +21,19 @@ from symbolic_design.views.mesh import mesh
 COLOURS: tuple[str, ...] = ("#4C78A8", "#F58518", "#54A24B", "#B279A2", "#E45756", "#72B7B2", "#9D755D", "#BAB0AC")
 
 
-def figure(
-    placed: Mapping[Primitive, sp.ImmutableMatrix], substitution: Mapping[Replaced, Value], segments: int = 64
-) -> go.Figure:
-    """A 3D figure of each part in ``placed`` at its frame, sizes and frames given values by ``substitution``.
+def figure(assembly: Assembly, substitution: Mapping[Replaced, Value], segments: int = 64) -> go.Figure:
+    """A 3D figure of the parts of ``assembly`` in its coordinates, sizes and frames given values by ``substitution``.
 
-    A frame may use any part's dimensions, its own part's included. Axes
-    are drawn to one scale, so parts keep their proportions. Curved surfaces
-    are cut into ``segments`` around each circle.
+    Axes are drawn to one scale, so parts keep their proportions. Curved
+    surfaces are cut into ``segments`` around each circle.
 
     Raises
     ------
     ValueError
         When ``substitution`` leaves a symbol in a part's sizes or frame
         without a value.
+    TypeError
+        When a part is not a primitive: only primitives can be drawn so far.
     """
     traces = [
         go.Mesh3d(
@@ -51,7 +51,8 @@ def figure(
             lightposition={"x": 1000, "y": 2000, "z": 3000},
         )
         for index, (part, surface) in enumerate(
-            (part, mesh(part, substitution, segments, frame)) for part, frame in placed.items()
+            (part, mesh(part, substitution, segments, assembly.frame(part)))
+            for part in (_primitive(solid) for solid in assembly.solids)
         )
     ]
     layout = go.Layout(
@@ -66,3 +67,16 @@ def figure(
         legend={"itemclick": "toggle"},
     )
     return go.Figure(data=traces, layout=layout)
+
+
+def _primitive(solid: Solid) -> Primitive:
+    """``solid``, which must be a primitive to be drawn.
+
+    Raises
+    ------
+    TypeError
+        When it is not.
+    """
+    if not isinstance(solid, Box | Sphere | Cylinder):
+        raise TypeError(f"only primitives can be drawn so far, and {solid.name} is a {type(solid).__name__}")
+    return solid
