@@ -19,7 +19,11 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Scientific/Engineering",
 ]
-dependencies = ["sympy>=1.12"]
+dependencies = [
+    "numpy>=2.4.6",
+    "plotly>=7.3.0",
+    "sympy>=1.12",
+]
 
 [project.urls]
 Homepage = "https://github.com/idm23/symbolic-design"
@@ -28,6 +32,9 @@ Issues = "https://github.com/idm23/symbolic-design/issues"
 
 [dependency-groups]
 dev = ["pyright>=1.1.390", "pytest>=8.0", "ruff>=0.9"]
+notebooks = [
+    "jupyter>=1.1.1",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
