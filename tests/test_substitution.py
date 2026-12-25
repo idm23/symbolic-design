@@ -28,6 +28,15 @@ def test_chains_of_relations_are_followed() -> None:
     assert substitute(groove.radius + pin.radius, relations) == MOUNT
 
 
+def test_a_condition_settles_once_its_symbols_have_values() -> None:
+    """Whether a point on the x axis is in a pin: a condition in x and the radius, then true or false."""
+    pin = Cylinder("pin")
+    condition = sp.Le(X**2, pin.radius**2)
+    assert substitute(condition, {pin.radius: MOUNT}) == sp.Le(X**2, MOUNT**2)
+    assert substitute(condition, {pin.radius: 2, X: -2}) == sp.true
+    assert substitute(condition, {pin.radius: 2, X: 3}) == sp.false
+
+
 def test_a_frame_is_substituted_entry_by_entry() -> None:
     """A wheel's frame at the end of an axle, once the axle's length is known."""
     axle = Cylinder("axle")

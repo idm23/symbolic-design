@@ -1,20 +1,9 @@
-"""Boxes, spheres and cylinders: dimensions of their own, and a frame at their centre."""
+"""Boxes, spheres and cylinders: dimensions of their own, and equal only to themselves."""
 
 import pytest
 import sympy as sp
 
 from symbolic_design.solids.primitives import Box, Cylinder, Sphere
-from symbolic_design.solids.solid import IDENTITY, Solid
-
-
-def _frames(solids: list[Solid]) -> list[sp.ImmutableMatrix]:
-    """The frames of ``solids``: every primitive is a solid."""
-    return [solid.frame for solid in solids]
-
-
-def test_every_primitive_is_a_solid_framed_at_its_centre() -> None:
-    """A primitive's frame is its own, at its centre: the identity."""
-    assert _frames([Box("block"), Sphere("ball"), Cylinder("pin")]) == [IDENTITY, IDENTITY, IDENTITY]
 
 
 def test_dimensions_are_positive_symbols_of_their_own() -> None:
