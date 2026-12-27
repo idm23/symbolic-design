@@ -12,6 +12,7 @@ import plotly.graph_objects as go
 
 from symbolic_design.assembly import Assembly
 from symbolic_design.exact import Value
+from symbolic_design.solids.combination import Combination
 from symbolic_design.solids.primitives import Box, Cylinder, Primitive, Sphere
 from symbolic_design.solids.solid import Solid
 from symbolic_design.substitution import Replaced
@@ -25,7 +26,8 @@ def figure(assembly: Assembly, substitution: Mapping[Replaced, Value], segments:
     """A 3D figure of the parts of ``assembly`` in its coordinates, sizes and frames given values by ``substitution``.
 
     Axes are drawn to one scale, so parts keep their proportions. Curved
-    surfaces are cut into ``segments`` around each circle.
+    surfaces are cut into ``segments`` around each circle, and combinations
+    sampled ``segments`` across their longest sides.
 
     Raises
     ------
@@ -33,7 +35,8 @@ def figure(assembly: Assembly, substitution: Mapping[Replaced, Value], segments:
         When ``substitution`` leaves a symbol in a part's sizes or frame
         without a value.
     TypeError
-        When a part is not a primitive: only primitives can be drawn so far.
+        When a part is neither a primitive nor a combination of them: only
+        these can be drawn so far.
     """
     traces = [
         go.Mesh3d(
@@ -52,7 +55,7 @@ def figure(assembly: Assembly, substitution: Mapping[Replaced, Value], segments:
         )
         for index, (part, surface) in enumerate(
             (part, mesh(part, substitution, segments, assembly.frame(part)))
-            for part in (_primitive(solid) for solid in assembly.solids)
+            for part in (_drawable(solid) for solid in assembly.solids)
         )
     ]
     layout = go.Layout(
@@ -69,14 +72,15 @@ def figure(assembly: Assembly, substitution: Mapping[Replaced, Value], segments:
     return go.Figure(data=traces, layout=layout)
 
 
-def _primitive(solid: Solid) -> Primitive:
-    """``solid``, which must be a primitive to be drawn.
+def _drawable(solid: Solid) -> Primitive | Combination:
+    """``solid``, which must be a primitive or a combination to be drawn.
 
     Raises
     ------
     TypeError
         When it is not.
     """
-    if not isinstance(solid, Box | Sphere | Cylinder):
-        raise TypeError(f"only primitives can be drawn so far, and {solid.name} is a {type(solid).__name__}")
+    if not isinstance(solid, Box | Sphere | Cylinder | Combination):
+        kind = type(solid).__name__
+        raise TypeError(f"only primitives and combinations can be drawn so far, and {solid.name} is a {kind}")
     return solid

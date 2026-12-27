@@ -9,6 +9,7 @@ import sympy as sp
 from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
+from symbolic_design.solids.combination import Combination, Operation
 from symbolic_design.solids.primitives import Box, Cylinder, Sphere
 from symbolic_design.solids.solid import IDENTITY, build_frame
 from symbolic_design.views.figure import figure
@@ -59,9 +60,22 @@ def test_a_part_without_values_is_not_drawn() -> None:
         figure(world, {block.width: sp.Integer(1)})
 
 
-def test_only_primitives_are_drawn_so_far() -> None:
-    """Any solid can be placed, but only primitives have meshes yet."""
+def test_a_combination_is_drawn_as_one_surface() -> None:
+    """A block with a ball cut from its corner, placed along x: one mesh, named for the combination."""
+    block, ball = Box("block"), Sphere("ball")
+    corner = build_frame(translation=(block.width / 2, block.depth / 2, block.height / 2))
+    nicked = Combination("nicked", Operation.DIFFERENCE, block, ball, corner)
+    world = Assembly("world")
+    world.place(nicked, build_frame(translation=(10, 0, 0)))
+    drawn = figure(world, {block.width: 2, block.depth: 2, block.height: 2, ball.radius: 1}, segments=16)
+    traces = [trace for trace in drawn.data if isinstance(trace, go.Mesh3d)]
+    assert [trace.name for trace in traces] == ["nicked"]
+    assert np.asarray(traces[0].x).min() == pytest.approx(9, abs=0.2)
+
+
+def test_only_primitives_and_combinations_are_drawn_so_far() -> None:
+    """Any solid can be placed, but only primitives and combinations have meshes yet."""
     world = Assembly("world")
     world.place(_Below("ground"), IDENTITY)
-    with pytest.raises(TypeError, match="only primitives can be drawn so far, and ground is a _Below"):
+    with pytest.raises(TypeError, match="only primitives and combinations can be drawn so far, and ground is a _Below"):
         figure(world, {})

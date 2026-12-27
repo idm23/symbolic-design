@@ -22,6 +22,7 @@ classifiers = [
 dependencies = [
     "numpy>=2.4.6",
     "plotly>=7.3.0",
+    "scikit-image>=0.26.0",
     "sympy>=1.12",
 ]
 
@@ -42,6 +43,8 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--import-mode=importlib"
+# scikit-image's marching cubes still sets an array's shape, which NumPy 2.5 deprecates; it is not ours to fix.
+filterwarnings = ["ignore:Setting the shape on a NumPy array:DeprecationWarning:skimage"]
 
 [tool.ruff]
 target-version = "py311"

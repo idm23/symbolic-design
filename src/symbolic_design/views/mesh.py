@@ -6,21 +6,38 @@ symbol has a value. Vertices are floats, in the coordinates a frame places
 the solid in, and every triangle runs counterclockwise seen from outside the
 solid.
 
-Vertices are repeated along creases (a box's edges, a cylinder's rims), so
-that a viewer, which shades by averaging the normals of the triangles
-meeting at a vertex, shades each face on its own and the creases stay sharp.
+A primitive's surface is known, and is meshed directly. Its vertices are
+repeated along creases (a box's edges, a cylinder's rims), so that a viewer,
+which shades by averaging the normals of the triangles meeting at a vertex,
+shades each face on its own and the creases stay sharp.
+
+A combination's surface is not written down anywhere: it is where the
+combination's condition changes from holding to failing. To draw it, the
+condition is turned into a margin, a number that is positive where the
+condition holds and negative where it fails, the margin is evaluated on a
+grid of points, and marching cubes traces the surface where it is zero. An
+inequality's margin is how much its greater side exceeds its lesser; *and*
+takes the least of its parts' margins, *or* the greatest, and *not* turns a
+margin over. Sampling sees only volume, so a surface of no volume, such as
+the sheet a flush cut leaves in a closed condition, is not drawn: the
+picture is of the regularized solid. Its edges come out bevelled by about
+one grid step.
 """
 
+import functools
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
 import sympy as sp
 from numpy.typing import NDArray
+from skimage.measure import marching_cubes
+from sympy.logic.boolalg import Boolean, BooleanFalse, BooleanTrue
 
 from symbolic_design.exact import Value
+from symbolic_design.solids.combination import Combination, Operation
 from symbolic_design.solids.primitives import Box, Cylinder, Primitive, Sphere
-from symbolic_design.solids.solid import IDENTITY
+from symbolic_design.solids.solid import IDENTITY, Solid
 from symbolic_design.substitution import Replaced, substitute
 
 #: For each face of the unit cube, a corner and two edges whose cross product points out of the cube.
@@ -48,7 +65,7 @@ class Mesh:
 
 
 def mesh(
-    part: Primitive,
+    part: Primitive | Combination,
     substitution: Mapping[Replaced, Value],
     segments: int = 64,
     frame: sp.ImmutableMatrix = IDENTITY,
@@ -58,7 +75,8 @@ def mesh(
     A point ``p`` of the part is drawn at ``frame * (p, 1)``; the frame is
     best made by :func:`~symbolic_design.solids.solid.build_frame`, and may
     use any part's dimensions, ``part``'s own included. Curved surfaces are
-    cut into ``segments`` around each circle.
+    cut into ``segments`` around each circle, and a combination is sampled
+    ``segments`` across its longest side.
 
     Raises
     ------
@@ -66,6 +84,9 @@ def mesh(
         When ``substitution`` leaves a symbol in ``part``'s sizes or in
         ``frame`` without a value, ``frame`` is not 4 by 4, or ``segments``
         is less than 3.
+    TypeError
+        When a solid in a combination is neither a primitive nor a
+        combination, so has no known extent.
     """
     if segments < 3:
         raise ValueError(f"a circle needs at least 3 segments, not {segments}")
@@ -83,11 +104,14 @@ def mesh(
         case Cylinder():
             (radius, length), placement = _numbers(part, [part.radius, part.length], frame, substitution)
             local = _cylinder(radius, length, segments)
+        case Combination():
+            _, placement = _numbers(part, [], frame, substitution)
+            local = _sampled(part, substitution, segments)
     return Mesh(local.vertices @ placement[:3, :3].T + placement[:3, 3], local.triangles)
 
 
 def _numbers(
-    part: Primitive, sizes: Sequence[sp.Expr], frame: sp.ImmutableMatrix, substitution: Mapping[Replaced, Value]
+    part: Solid, sizes: Sequence[sp.Expr], frame: sp.ImmutableMatrix, substitution: Mapping[Replaced, Value]
 ) -> tuple[list[float], NDArray[np.float64]]:
     """``sizes`` and ``frame`` in floats once ``substitution`` is made.
 
@@ -176,3 +200,114 @@ def _band(upper: int, lower: int, segments: int) -> list[tuple[int, int, int]]:
         for step in range(segments)
         for triangle in _quad(upper + step, lower + step, lower + (step + 1) % segments, upper + (step + 1) % segments)
     ]
+
+
+def _sampled(part: Combination, substitution: Mapping[Replaced, Value], segments: int) -> Mesh:
+    """``part``'s surface in its own coordinates, sampled by marching cubes ``segments`` across its longest side.
+
+    Raises
+    ------
+    ValueError
+        When ``substitution`` leaves a symbol other than the part's
+        coordinates without a value.
+    TypeError
+        When the part, or a solid in it, is neither a primitive nor a
+        combination, so has no known extent, or its condition is built of
+        something other than inequalities, *and*, *or* and *not*.
+    """
+    condition = substitute(part.closed_inside, substitution)
+    left = sorted(str(symbol) for symbol in condition.free_symbols - {part.x, part.y, part.z})
+    if left:
+        raise ValueError(f"to draw {part.name}, give values for {', '.join(left)}")
+    low, high = _extent(part, substitution)
+    nothing = Mesh(np.zeros((0, 3), dtype=np.float64), np.zeros((0, 3), dtype=np.intp))
+    if np.any(high <= low):
+        return nothing
+    step = float(np.max(high - low)) / segments
+    # Start three quarters of a step out, so the grid's outer layer is outside, and faces rarely fall on grid points.
+    axes = [np.arange(low[axis] - 0.75 * step, high[axis] + 1.25 * step, step) for axis in range(3)]
+    x, y, z = np.meshgrid(*axes, indexing="ij")
+    margin = _margin(condition, (part.x, part.y, part.z), (x, y, z))
+    if not (margin.max() > 0 > margin.min()):
+        return nothing
+    vertices, triangles, _, _ = marching_cubes(margin, level=0.0, spacing=(step, step, step), allow_degenerate=False)
+    origin = np.array([axis[0] for axis in axes])
+    # Marching cubes winds its triangles clockwise seen from outside, so each is turned round.
+    return Mesh(np.asarray(vertices, dtype=np.float64) + origin, np.asarray(triangles, dtype=np.intp)[:, ::-1])
+
+
+def _margin(
+    condition: Boolean, coordinates: tuple[sp.Symbol, sp.Symbol, sp.Symbol], grid: tuple[NDArray, NDArray, NDArray]
+) -> NDArray[np.float64]:
+    """How far ``condition`` holds at each point of ``grid``: positive where it holds, negative where it fails.
+
+    Raises
+    ------
+    TypeError
+        When the condition is built of something other than inequalities,
+        *and*, *or* and *not*.
+    """
+    parts = [argument for argument in condition.args if isinstance(argument, Boolean)]
+    match condition:
+        case sp.And():
+            return functools.reduce(np.minimum, (_margin(part, coordinates, grid) for part in parts))
+        case sp.Or():
+            return functools.reduce(np.maximum, (_margin(part, coordinates, grid) for part in parts))
+        case sp.Not():
+            (negated,) = parts
+            return -_margin(negated, coordinates, grid)
+        case sp.Le() | sp.Lt() | sp.Ge() | sp.Gt():
+            greater, lesser = condition.gts, condition.lts
+            assert isinstance(greater, sp.Expr)
+            assert isinstance(lesser, sp.Expr)
+            excess = greater - lesser
+            evaluated = sp.lambdify(coordinates, excess, "numpy")(*grid)
+            return np.broadcast_to(np.asarray(evaluated, dtype=np.float64), grid[0].shape)
+        case BooleanTrue() | BooleanFalse():
+            return np.full(grid[0].shape, 1.0 if condition == sp.true else -1.0)
+        case _:
+            raise TypeError(f"only inequalities, and, or and not can be drawn, not {type(condition).__name__}")
+
+
+def _extent(part: Solid, substitution: Mapping[Replaced, Value]) -> tuple[NDArray, NDArray]:
+    """The least and greatest corners of a box, in ``part``'s coordinates, that holds all of it.
+
+    Raises
+    ------
+    TypeError
+        When the part, or a solid in it, is neither a primitive nor a
+        combination.
+    """
+    match part:
+        case Box():
+            half = np.array([_number(size, substitution) for size in (part.width, part.depth, part.height)]) / 2
+            return -half, half
+        case Sphere():
+            radius = _number(part.radius, substitution)
+            return np.full(3, -radius), np.full(3, radius)
+        case Cylinder():
+            radius, length = _number(part.radius, substitution), _number(part.length, substitution)
+            half = np.array([radius, radius, length / 2])
+            return -half, half
+        case Combination():
+            first_low, first_high = _extent(part.first, substitution)
+            second_low, second_high = _extent(part.second, substitution)
+            frame = np.array(substitute(part.frame, substitution), dtype=np.float64)
+            corners = np.array([[a, b, c] for a in (0, 1) for b in (0, 1) for c in (0, 1)], dtype=np.float64)
+            moved = (second_low + corners * (second_high - second_low)) @ frame[:3, :3].T + frame[:3, 3]
+            placed_low, placed_high = moved.min(axis=0), moved.max(axis=0)
+            match part.operation:
+                case Operation.UNION:
+                    return np.minimum(first_low, placed_low), np.maximum(first_high, placed_high)
+                case Operation.INTERSECTION:
+                    return np.maximum(first_low, placed_low), np.minimum(first_high, placed_high)
+                case Operation.DIFFERENCE:
+                    return first_low, first_high
+        case _:
+            kind = type(part).__name__
+            raise TypeError(f"only primitives and combinations can be drawn so far, and {part.name} is a {kind}")
+
+
+def _number(size: sp.Expr, substitution: Mapping[Replaced, Value]) -> float:
+    """``size`` as a float once ``substitution`` is made."""
+    return float(substitute(size, substitution))
