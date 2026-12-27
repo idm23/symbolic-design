@@ -5,7 +5,7 @@ import random
 import pytest
 import sympy as sp
 
-from symbolic_design.solids.solid import IDENTITY, as_frame, build_frame, into_frame
+from symbolic_design.regions.region import IDENTITY, as_frame, build_frame, into_frame
 
 THETA = sp.Symbol("theta", real=True)
 X, Y, Z = sp.symbols("x y z", real=True)
@@ -23,7 +23,7 @@ def test_the_default_frame_is_the_identity() -> None:
 
 
 def test_a_frame_turns_then_moves() -> None:
-    """A point p of the solid is rotation * p + translation; seeded random exact rotations and moves."""
+    """A point p of the region is rotation * p + translation; seeded random exact rotations and moves."""
     rng = random.Random(20261224)
     for _ in range(10):
         rotation = _rotation(rng)

@@ -1,4 +1,4 @@
-"""Interactive 3D figures of solids, drawn with Plotly.
+"""Interactive 3D figures of regions, drawn with Plotly.
 
 A figure shows the parts of an assembly where the assembly places them, at
 one choice of sizes: every symbol in their sizes and frames is given a value
@@ -12,9 +12,9 @@ import plotly.graph_objects as go
 
 from symbolic_design.assembly import Assembly
 from symbolic_design.exact import Value
-from symbolic_design.solids.combination import Combination
-from symbolic_design.solids.primitives import Box, Cylinder, Primitive, Sphere
-from symbolic_design.solids.solid import Solid
+from symbolic_design.regions.combination import Combination
+from symbolic_design.regions.primitives import Box, Cylinder, Primitive, Sphere
+from symbolic_design.regions.region import Region
 from symbolic_design.substitution import Replaced
 from symbolic_design.views.mesh import mesh
 
@@ -55,7 +55,7 @@ def figure(assembly: Assembly, substitution: Mapping[Replaced, Value], segments:
         )
         for index, (part, surface) in enumerate(
             (part, mesh(part, substitution, segments, assembly.frame(part)))
-            for part in (_drawable(solid) for solid in assembly.solids)
+            for part in (_drawable(region) for region in assembly.regions)
         )
     ]
     layout = go.Layout(
@@ -72,15 +72,15 @@ def figure(assembly: Assembly, substitution: Mapping[Replaced, Value], segments:
     return go.Figure(data=traces, layout=layout)
 
 
-def _drawable(solid: Solid) -> Primitive | Combination:
-    """``solid``, which must be a primitive or a combination to be drawn.
+def _drawable(region: Region) -> Primitive | Combination:
+    """``region``, which must be a primitive or a combination to be drawn.
 
     Raises
     ------
     TypeError
         When it is not.
     """
-    if not isinstance(solid, Box | Sphere | Cylinder | Combination):
-        kind = type(solid).__name__
-        raise TypeError(f"only primitives and combinations can be drawn so far, and {solid.name} is a {kind}")
-    return solid
+    if not isinstance(region, Box | Sphere | Cylinder | Combination):
+        kind = type(region).__name__
+        raise TypeError(f"only primitives and combinations can be drawn so far, and {region.name} is a {kind}")
+    return region

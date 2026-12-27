@@ -1,16 +1,19 @@
-"""What every solid provides, and the frames that relate solids.
+"""What every region provides, and the frames that relate regions.
 
-A solid is described in coordinates of its own, ``x``, ``y`` and ``z``:
-symbols that belong to the solid, as its dimensions do, and that range over
-all points rather than taking a value. What the solid is, is the condition on
-its coordinates of being inside it, and it carries a second condition, of
-being in its interior, so that its boundary can be told from the rest.
+A region is a set of points of space, all of it volume: a block, a ball, the
+part of a plate a hole leaves. It need not be bounded; a half-space, or all
+that a camera can see, is a region too. A region is described in coordinates
+of its own, ``x``, ``y`` and ``z``: symbols that belong to the region, as its
+dimensions do, and that range over all points rather than taking a value.
+What the region is, is the condition on its coordinates of being inside it,
+and it carries a second condition, of being in its interior, so that its
+boundary can be told from the rest.
 
-A solid has no placement of its own. Where one solid sits relative to another
-is a relation between their coordinates, held by whatever relates them (an
-assembly, a combination of solids): a frame, the 4 by 4 homogeneous transform
-taking the solid's coordinates to the coordinates it is placed in, made
-exactly by :func:`build_frame`.
+A region has no placement of its own. Where one region sits relative to
+another is a relation between their coordinates, held by whatever relates
+them (an assembly, a combination of regions): a frame, the 4 by 4 homogeneous
+transform taking the region's coordinates to the coordinates it is placed in,
+made exactly by :func:`build_frame`.
 """
 
 from collections.abc import Sequence
@@ -27,56 +30,56 @@ IDENTITY: sp.ImmutableMatrix = sp.ImmutableMatrix(sp.eye(4))
 NO_ROTATION: sp.ImmutableMatrix = sp.ImmutableMatrix(sp.eye(3))
 
 
-class Solid(Protocol):
-    """A solid, described in coordinates of its own."""
+class Region(Protocol):
+    """A region of space, described in coordinates of its own."""
 
     @property
     def name(self) -> str:
-        """A label for reading, not an identity: two solids named alike are two solids."""
+        """A label for reading, not an identity: two regions named alike are two regions."""
         ...
 
     @property
     def x(self) -> sp.Dummy:
-        """The solid's own first coordinate."""
+        """The region's own first coordinate."""
         ...
 
     @property
     def y(self) -> sp.Dummy:
-        """The solid's own second coordinate."""
+        """The region's own second coordinate."""
         ...
 
     @property
     def z(self) -> sp.Dummy:
-        """The solid's own third coordinate."""
+        """The region's own third coordinate."""
         ...
 
     @property
     def closed_inside(self) -> Boolean:
-        """The condition, on the solid's coordinates and dimensions, of being in the solid, boundary included.
+        """The condition, on the region's coordinates and dimensions, of being in the region, boundary included.
 
         It is built of non-strict polynomial inequalities with ``And`` and
         ``Or``. Substituting values for the coordinates asks about one point;
-        substituting expressions in another solid's coordinates places this
-        solid among that one's.
+        substituting expressions in another region's coordinates places this
+        region among that one's.
 
-        It may hold on a few points of no volume beyond the solid, but never
+        It may hold on a few points of no volume beyond the region, but never
         fails inside it; a primitive's is exact, and so is a union's of exact
-        solids (:mod:`~symbolic_design.solids.combination`).
+        regions (:mod:`~symbolic_design.regions.combination`).
         """
         ...
 
     @property
     def open_inside(self) -> Boolean:
-        """The condition of being in the solid's interior: in the solid, and not on its boundary.
+        """The condition of being in the region's interior: in the region, and not on its boundary.
 
         It is built of strict polynomial inequalities with ``And`` and
-        ``Or``. Questions about solids that touch are asked of their
-        interiors: two solids interfere when their interiors meet, and only
+        ``Or``. Questions about regions that touch are asked of their
+        interiors: two regions interfere when their interiors meet, and only
         touch when they meet and their interiors do not.
 
         It may leave out a few points of no volume from the interior, but
         never holds outside it; a primitive's is exact, and so are an
-        intersection's and a difference's of exact solids.
+        intersection's and a difference's of exact regions.
         """
         ...
 
@@ -88,7 +91,7 @@ def build_frame(
 ) -> sp.ImmutableMatrix:
     """The frame that turns by ``rotation``, then moves by ``translation``.
 
-    A point ``p`` of the solid is the point ``rotation * p + translation`` of
+    A point ``p`` of the region is the point ``rotation * p + translation`` of
     its parent. Entries may be numbers or expressions; floats are read as the
     decimals they print as. ``rotation`` is a 3 by 3 matrix, or its rows.
 

@@ -5,7 +5,7 @@ from fractions import Fraction
 import pytest
 import sympy as sp
 
-from symbolic_design.solids.primitives import Cylinder
+from symbolic_design.regions.primitives import Cylinder
 from symbolic_design.substitution import substitute
 
 MOUNT = sp.Symbol("mount", positive=True)

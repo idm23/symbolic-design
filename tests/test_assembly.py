@@ -1,4 +1,4 @@
-"""Assemblies: solids placed by frames on each other, composed down to the assembly's own coordinates."""
+"""Assemblies: regions placed by frames on each other, composed down to the assembly's own coordinates."""
 
 import random
 from collections.abc import Sequence
@@ -9,18 +9,18 @@ import sympy as sp
 
 from symbolic_design.assembly import Assembly, Edge
 from symbolic_design.exact import Value
-from symbolic_design.solids.primitives import Box, Cylinder, Sphere
-from symbolic_design.solids.solid import IDENTITY, Solid, build_frame
+from symbolic_design.regions.primitives import Box, Cylinder, Sphere
+from symbolic_design.regions.region import IDENTITY, Region, build_frame
 from symbolic_design.substitution import substitute
 
 #: Exact rotations about z with rational entries, from Pythagorean triples, so that random frames stay rational.
 _TURNS = [(Fraction(3, 5), Fraction(4, 5)), (Fraction(5, 13), Fraction(12, 13)), (Fraction(8, 17), Fraction(15, 17))]
 
 
-def _at(solid: Solid | Assembly, point: Sequence[Value]) -> dict[sp.Dummy, Value]:
-    """The substitution putting ``point`` for the coordinates of ``solid``."""
+def _at(region: Region | Assembly, point: Sequence[Value]) -> dict[sp.Dummy, Value]:
+    """The substitution putting ``point`` for the coordinates of ``region``."""
     first, second, third = point
-    return {solid.x: first, solid.y: second, solid.z: third}
+    return {region.x: first, region.y: second, region.z: third}
 
 
 def _carried(frame: sp.ImmutableMatrix, point: Sequence[Value]) -> list[sp.Expr]:
@@ -51,14 +51,14 @@ def test_an_assembly_has_coordinates_of_its_own() -> None:
 
 
 def test_placing_records_an_edge_and_nothing_else() -> None:
-    """Solids are kept in the order placed, each by an edge from its parent; the solids themselves are untouched."""
+    """Regions are kept in the order placed, each by an edge from its parent; the regions themselves are untouched."""
     world = Assembly("world")
     block, ball = Box("block"), Sphere("ball")
     resting = build_frame(translation=(0, 0, block.height / 2))
     beside = build_frame(translation=(block.width / 2 + ball.radius, 0, 0))
     world.place(block, resting)
     world.place(ball, beside, on=block)
-    assert world.solids == (block, ball)
+    assert world.regions == (block, ball)
     assert world.edges == (Edge(world, block, resting), Edge(block, ball, beside))
 
 
@@ -78,7 +78,7 @@ def test_frames_compose_down_the_edges() -> None:
     assert world.frame(rod) == frames[0] * frames[1] * frames[2]
 
 
-def test_being_inside_in_the_assembly_agrees_with_being_inside_in_the_solid() -> None:
+def test_being_inside_in_the_assembly_agrees_with_being_inside_in_the_region() -> None:
     """Seeded random chains of exact rigid frames, sizes and points.
 
     A point of the rod, carried to the assembly's coordinates by the rod's composed frame, is in the rod, and in its
@@ -101,7 +101,7 @@ def test_being_inside_in_the_assembly_agrees_with_being_inside_in_the_solid() ->
 
 
 def test_being_inside_is_in_the_assembly_s_coordinates() -> None:
-    """The solid's own coordinates are gone; the assembly's and the dimensions remain."""
+    """The region's own coordinates are gone; the assembly's and the dimensions remain."""
     world = Assembly("world")
     block, ball = Box("block"), Sphere("ball")
     world.place(block, IDENTITY)
@@ -110,8 +110,8 @@ def test_being_inside_is_in_the_assembly_s_coordinates() -> None:
     assert world.open_inside(ball).free_symbols == world.closed_inside(ball).free_symbols
 
 
-def test_a_solid_is_placed_once() -> None:
-    """Each solid has one parent: an assembly is a tree."""
+def test_a_region_is_placed_once() -> None:
+    """Each region has one parent: an assembly is a tree."""
     world = Assembly("world")
     block = Box("block")
     world.place(block, IDENTITY)
@@ -120,7 +120,7 @@ def test_a_solid_is_placed_once() -> None:
 
 
 def test_a_parent_is_placed_before_its_children() -> None:
-    """Placing on a solid that is not in the assembly would leave the child unattached."""
+    """Placing on a region that is not in the assembly would leave the child unattached."""
     world = Assembly("world")
     with pytest.raises(ValueError, match="place block in world before placing on it"):
         world.place(Sphere("ball"), IDENTITY, on=Box("block"))
@@ -133,8 +133,8 @@ def test_a_frame_is_rigid() -> None:
         world.place(Box("block"), sp.ImmutableMatrix(sp.diag(2, 1, 1, 1)))
 
 
-def test_only_placed_solids_have_frames() -> None:
-    """Asking about a solid the assembly does not hold is an error, not an identity frame."""
+def test_only_placed_regions_have_frames() -> None:
+    """Asking about a region the assembly does not hold is an error, not an identity frame."""
     world = Assembly("world")
     ball = Sphere("ball")
     with pytest.raises(ValueError, match="ball is not placed in world"):

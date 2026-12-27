@@ -1,4 +1,4 @@
-"""Meshes of combinations, sampled by marching cubes: closed, facing out, of the regularized solid, and placed."""
+"""Meshes of combinations, sampled by marching cubes: closed, facing out, of the regularized region, and placed."""
 
 import math
 from collections import Counter
@@ -11,9 +11,9 @@ import sympy as sp
 from sympy.logic.boolalg import Boolean
 
 from symbolic_design.exact import Value
-from symbolic_design.solids.combination import Combination, Operation
-from symbolic_design.solids.primitives import Box, Cylinder, Sphere
-from symbolic_design.solids.solid import build_frame
+from symbolic_design.regions.combination import Combination, Operation
+from symbolic_design.regions.primitives import Box, Cylinder, Sphere
+from symbolic_design.regions.region import build_frame
 from symbolic_design.views.mesh import Mesh, mesh
 
 #: A combination with values for its sizes.
@@ -22,7 +22,7 @@ Made = Callable[[], tuple[Combination, dict[sp.Dummy, Value]]]
 
 @dataclass(frozen=True, eq=False)
 class _Below:
-    """A solid that is neither a primitive nor a combination: everything below the plane z = 0."""
+    """A region that is neither a primitive nor a combination: everything below the plane z = 0."""
 
     name: str
     x: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.x", real=True))
@@ -83,8 +83,8 @@ def _rounded_volume() -> float:
     ("made", "volume"),
     [(_flush_cut, 4.0), (_drilled, 8 - 2 * math.pi * 0.25), (_row, 16.0), (_rounded, _rounded_volume())],
 )
-def test_a_sampled_mesh_is_closed_faces_out_and_holds_the_solid_s_volume(made: Made, volume: float) -> None:
-    """Every edge is crossed once each way, and the enclosed volume is the solid's to within a percent."""
+def test_a_sampled_mesh_is_closed_faces_out_and_holds_the_region_s_volume(made: Made, volume: float) -> None:
+    """Every edge is crossed once each way, and the enclosed volume is the region's to within a percent."""
     part, sizes = made()
     surface = mesh(part, sizes, segments=64)
     positions = [tuple(vertex) for vertex in np.round(surface.vertices, 9).tolist()]
@@ -107,7 +107,7 @@ def test_a_flush_cut_is_drawn_without_its_sheet() -> None:
 
 
 def test_a_frame_places_a_sampled_mesh() -> None:
-    """The same solid moved along y: every vertex moves with it."""
+    """The same region moved along y: every vertex moves with it."""
     part, sizes = _rounded()
     still = mesh(part, sizes, segments=16)
     moved = mesh(part, sizes, segments=16, frame=build_frame(translation=(0, 5, 0)))
@@ -135,7 +135,7 @@ def test_every_size_of_a_combination_needs_a_value() -> None:
 
 
 def test_only_combinations_of_primitives_and_combinations_are_drawn() -> None:
-    """A solid of another kind has no known extent to sample over."""
+    """A region of another kind has no known extent to sample over."""
     block = Box("block")
     cut = Combination("cut", Operation.DIFFERENCE, block, _Below("ground"))
     with pytest.raises(TypeError, match="and ground is a _Below"):

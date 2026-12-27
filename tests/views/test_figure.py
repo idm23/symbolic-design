@@ -9,15 +9,15 @@ import sympy as sp
 from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
-from symbolic_design.solids.combination import Combination, Operation
-from symbolic_design.solids.primitives import Box, Cylinder, Sphere
-from symbolic_design.solids.solid import IDENTITY, build_frame
+from symbolic_design.regions.combination import Combination, Operation
+from symbolic_design.regions.primitives import Box, Cylinder, Sphere
+from symbolic_design.regions.region import IDENTITY, build_frame
 from symbolic_design.views.figure import figure
 
 
 @dataclass(frozen=True, eq=False)
 class _Below:
-    """A solid that is not a primitive: everything below the plane z = 0."""
+    """A region that is not a primitive: everything below the plane z = 0."""
 
     name: str
     x: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.x", real=True))
@@ -74,7 +74,7 @@ def test_a_combination_is_drawn_as_one_surface() -> None:
 
 
 def test_only_primitives_and_combinations_are_drawn_so_far() -> None:
-    """Any solid can be placed, but only primitives and combinations have meshes yet."""
+    """Any region can be placed, but only primitives and combinations have meshes yet."""
     world = Assembly("world")
     world.place(_Below("ground"), IDENTITY)
     with pytest.raises(TypeError, match="only primitives and combinations can be drawn so far, and ground is a _Below"):
