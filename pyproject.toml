@@ -40,6 +40,10 @@ notebooks = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+# The interactive viewer's page, filled in with each view's shader.
+"symbolic_design.views" = ["viewer.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--import-mode=importlib"
