@@ -9,8 +9,9 @@ later the angles and offsets of joints.
 
 Nothing about a solid changes when it is placed: the assembly only relates
 coordinates. :meth:`Assembly.frame` composes the edges from the assembly down
-to a solid, and :meth:`Assembly.inside` says what being in the solid is in
-the assembly's coordinates, by substituting for the solid's own.
+to a solid, and :meth:`Assembly.closed_inside` and :meth:`Assembly.open_inside` say
+what being in the solid, and in its interior, is in the assembly's
+coordinates, by substituting for the solid's own.
 """
 
 from dataclasses import dataclass, field
@@ -92,7 +93,7 @@ class Assembly:
             return edge.frame
         return sp.ImmutableMatrix(self.frame(edge.parent) * edge.frame)
 
-    def inside(self, solid: Solid) -> Boolean:
+    def closed_inside(self, solid: Solid) -> Boolean:
         """The condition of being in ``solid``, in the assembly's coordinates.
 
         Raises
@@ -100,8 +101,28 @@ class Assembly:
         ValueError
             When ``solid`` is not placed in the assembly.
         """
+        return self._carried(solid.closed_inside, solid)
+
+    def open_inside(self, solid: Solid) -> Boolean:
+        """The condition of being in ``solid``'s interior, in the assembly's coordinates.
+
+        Raises
+        ------
+        ValueError
+            When ``solid`` is not placed in the assembly.
+        """
+        return self._carried(solid.open_inside, solid)
+
+    def _carried(self, condition: Boolean, solid: Solid) -> Boolean:
+        """``condition``, on ``solid``'s coordinates, in the assembly's: the assembly's coordinates put for the solid's.
+
+        Raises
+        ------
+        ValueError
+            When ``solid`` is not placed in the assembly.
+        """
         local = into_frame(self.frame(solid), self.x, self.y, self.z)
-        return substitute(solid.inside, dict(zip((solid.x, solid.y, solid.z), local, strict=True)))
+        return substitute(condition, dict(zip((solid.x, solid.y, solid.z), local, strict=True)))
 
     def _edge(self, solid: Solid) -> Edge:
         """The edge placing ``solid``.

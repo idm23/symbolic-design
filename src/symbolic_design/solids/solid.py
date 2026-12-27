@@ -3,11 +3,12 @@
 A solid is described in coordinates of its own, ``x``, ``y`` and ``z``:
 symbols that belong to the solid, as its dimensions do, and that range over
 all points rather than taking a value. What the solid is, is the condition on
-its coordinates of being inside it.
+its coordinates of being inside it, and it carries a second condition, of
+being in its interior, so that its boundary can be told from the rest.
 
 A solid has no placement of its own. Where one solid sits relative to another
 is a relation between their coordinates, held by whatever relates them (an
-assembly, a Boolean of solids): a frame, the 4 by 4 homogeneous transform
+assembly, a combination of solids): a frame, the 4 by 4 homogeneous transform
 taking the solid's coordinates to the coordinates it is placed in, made
 exactly by :func:`build_frame`.
 """
@@ -50,12 +51,32 @@ class Solid(Protocol):
         ...
 
     @property
-    def inside(self) -> Boolean:
+    def closed_inside(self) -> Boolean:
         """The condition, on the solid's coordinates and dimensions, of being in the solid, boundary included.
 
-        It is a conjunction of polynomial inequalities. Substituting values
-        for the coordinates asks about one point; substituting expressions in
-        another solid's coordinates places this solid among that one's.
+        It is built of non-strict polynomial inequalities with ``And`` and
+        ``Or``. Substituting values for the coordinates asks about one point;
+        substituting expressions in another solid's coordinates places this
+        solid among that one's.
+
+        It may hold on a few points of no volume beyond the solid, but never
+        fails inside it; a primitive's is exact, and so is a union's of exact
+        solids (:mod:`~symbolic_design.solids.combination`).
+        """
+        ...
+
+    @property
+    def open_inside(self) -> Boolean:
+        """The condition of being in the solid's interior: in the solid, and not on its boundary.
+
+        It is built of strict polynomial inequalities with ``And`` and
+        ``Or``. Questions about solids that touch are asked of their
+        interiors: two solids interfere when their interiors meet, and only
+        touch when they meet and their interiors do not.
+
+        It may leave out a few points of no volume from the interior, but
+        never holds outside it; a primitive's is exact, and so are an
+        intersection's and a difference's of exact solids.
         """
         ...
 

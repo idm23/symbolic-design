@@ -9,7 +9,7 @@ substituting values or relations for these symbols
 
 A primitive likewise makes its own coordinates ``x``, ``y`` and ``z``,
 real ``Dummy`` symbols, and says what it is by the condition on them of being
-inside it (``inside``).
+inside it (``closed_inside``).
 
 The name is a label for reading only: a dimension prints as
 ``_pin.radius``, but two primitives named alike are still two primitives.
@@ -24,7 +24,8 @@ among other solids is not the primitive's business.
 A primitive is closed: the points on its boundary are in it. Being inside is
 a conjunction of polynomial inequalities in the coordinates and the
 dimensions, with no absolute values or square roots, so that the exact
-methods that decide such conditions can work on it.
+methods that decide such conditions can work on it. Being in its interior is
+the same conjunction with every inequality strict.
 """
 
 from dataclasses import dataclass, field
@@ -51,9 +52,14 @@ class Box:
         _make(self, "width", "depth", "height")
 
     @property
-    def inside(self) -> Boolean:
+    def closed_inside(self) -> Boolean:
         """Within half the width, depth and height of the centre, along each axis."""
         return sp.And(_centred(self.x, self.width), _centred(self.y, self.depth), _centred(self.z, self.height))
+
+    @property
+    def open_inside(self) -> Boolean:
+        """Strictly within half the width, depth and height of the centre: off every face."""
+        return _strict(self.closed_inside)
 
 
 @dataclass(frozen=True, eq=False)
@@ -71,9 +77,14 @@ class Sphere:
         _make(self, "radius")
 
     @property
-    def inside(self) -> Boolean:
+    def closed_inside(self) -> Boolean:
         """No further than the radius from the centre."""
         return sp.Le(self.x**2 + self.y**2 + self.z**2, self.radius**2)
+
+    @property
+    def open_inside(self) -> Boolean:
+        """Nearer than the radius to the centre: off the sphere's surface."""
+        return _strict(self.closed_inside)
 
 
 @dataclass(frozen=True, eq=False)
@@ -92,9 +103,14 @@ class Cylinder:
         _make(self, "radius", "length")
 
     @property
-    def inside(self) -> Boolean:
+    def closed_inside(self) -> Boolean:
         """Within the radius of the axis, and half the length of the centre along it."""
         return sp.And(sp.Le(self.x**2 + self.y**2, self.radius**2), _centred(self.z, self.length))
+
+    @property
+    def open_inside(self) -> Boolean:
+        """Strictly within the radius of the axis and half the length of the centre: off the side and both ends."""
+        return _strict(self.closed_inside)
 
 
 #: Any of the primitives.
@@ -104,6 +120,19 @@ Primitive: TypeAlias = Box | Sphere | Cylinder
 def _centred(coordinate: sp.Expr, size: sp.Expr) -> Boolean:
     """Whether ``coordinate`` is within half of ``size`` of zero: two inequalities, not an absolute value."""
     return sp.And(sp.Le(-size / 2, coordinate), sp.Le(coordinate, size / 2))
+
+
+def _strict(condition: Boolean) -> Boolean:
+    """``condition`` with every non-strict inequality made strict.
+
+    For a primitive this is exactly its interior: each of its inequalities
+    holds with equality only on a surface, which bounds the primitive and
+    has no inside of its own.
+    """
+    made_strict = {inequality: sp.Lt(inequality.lhs, inequality.rhs) for inequality in condition.atoms(sp.Le)}
+    strict = condition.xreplace(made_strict)
+    assert isinstance(strict, Boolean)
+    return strict
 
 
 def _make(primitive: Primitive, *dimensions: str) -> None:

@@ -81,8 +81,8 @@ def test_frames_compose_down_the_edges() -> None:
 def test_being_inside_in_the_assembly_agrees_with_being_inside_in_the_solid() -> None:
     """Seeded random chains of exact rigid frames, sizes and points.
 
-    A point of the rod, carried to the assembly's coordinates by the rod's composed frame, is in the rod by the
-    assembly's condition exactly when it is by the rod's own.
+    A point of the rod, carried to the assembly's coordinates by the rod's composed frame, is in the rod, and in its
+    interior, by the assembly's conditions exactly when it is by the rod's own.
     """
     rng = random.Random(20261225)
     for _ in range(10):
@@ -95,8 +95,9 @@ def test_being_inside_in_the_assembly_agrees_with_being_inside_in_the_solid() ->
         frame = world.frame(rod)
         for _ in range(10):
             local = [Fraction(rng.randint(-8, 8), 2) for _ in range(3)]
-            in_rod = substitute(rod.inside, {**sizes, **_at(rod, local)})
-            assert substitute(world.inside(rod), {**sizes, **_at(world, _carried(frame, local))}) == in_rod
+            here, there = {**sizes, **_at(rod, local)}, {**sizes, **_at(world, _carried(frame, local))}
+            assert substitute(world.closed_inside(rod), there) == substitute(rod.closed_inside, here)
+            assert substitute(world.open_inside(rod), there) == substitute(rod.open_inside, here)
 
 
 def test_being_inside_is_in_the_assembly_s_coordinates() -> None:
@@ -105,7 +106,8 @@ def test_being_inside_is_in_the_assembly_s_coordinates() -> None:
     block, ball = Box("block"), Sphere("ball")
     world.place(block, IDENTITY)
     world.place(ball, build_frame(translation=(block.width, 0, 0)), on=block)
-    assert world.inside(ball).free_symbols == {world.x, world.y, world.z, ball.radius, block.width}
+    assert world.closed_inside(ball).free_symbols == {world.x, world.y, world.z, ball.radius, block.width}
+    assert world.open_inside(ball).free_symbols == world.closed_inside(ball).free_symbols
 
 
 def test_a_solid_is_placed_once() -> None:
@@ -138,7 +140,9 @@ def test_only_placed_solids_have_frames() -> None:
     with pytest.raises(ValueError, match="ball is not placed in world"):
         world.frame(ball)
     with pytest.raises(ValueError, match="ball is not placed in world"):
-        world.inside(ball)
+        world.closed_inside(ball)
+    with pytest.raises(ValueError, match="ball is not placed in world"):
+        world.open_inside(ball)
 
 
 def test_an_assembly_needs_a_name() -> None:
