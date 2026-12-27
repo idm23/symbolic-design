@@ -8,8 +8,8 @@ import pytest
 import sympy as sp
 
 from symbolic_design.exact import Value
-from symbolic_design.solids.primitives import Box, Cylinder, Primitive, Sphere
-from symbolic_design.solids.solid import Solid
+from symbolic_design.regions.primitives import Box, Cylinder, Primitive, Sphere
+from symbolic_design.regions.region import Region
 from symbolic_design.substitution import substitute
 
 #: A primitive with random exact sizes, and an independent reckoning of how far a point is inside it at those sizes:
@@ -17,9 +17,9 @@ from symbolic_design.substitution import substitute
 Drawn = tuple[Primitive, dict[sp.Dummy, Value], Callable[[Fraction, Fraction, Fraction], tuple[Fraction, ...]]]
 
 
-def _at(solid: Solid, x: Value, y: Value, z: Value) -> dict[sp.Dummy, Value]:
-    """The substitution putting the point ``(x, y, z)`` for ``solid``'s coordinates."""
-    return {solid.x: x, solid.y: y, solid.z: z}
+def _at(region: Region, x: Value, y: Value, z: Value) -> dict[sp.Dummy, Value]:
+    """The substitution putting the point ``(x, y, z)`` for ``region``'s coordinates."""
+    return {region.x: x, region.y: y, region.z: z}
 
 
 def _size(rng: random.Random) -> Fraction:
@@ -118,9 +118,9 @@ def test_being_inside_is_polynomial_closed_and_its_interior_open() -> None:
 
 def test_the_centre_is_in_every_primitive_whatever_its_sizes() -> None:
     """Dimensions are positive, so the centre is in without any sizes given."""
-    solids: list[Solid] = [Box("block"), Sphere("ball"), Cylinder("rod")]
-    assert [substitute(solid.closed_inside, _at(solid, 0, 0, 0)) for solid in solids] == [sp.true, sp.true, sp.true]
-    assert [substitute(solid.open_inside, _at(solid, 0, 0, 0)) for solid in solids] == [sp.true, sp.true, sp.true]
+    regions: list[Region] = [Box("block"), Sphere("ball"), Cylinder("rod")]
+    assert [substitute(region.closed_inside, _at(region, 0, 0, 0)) for region in regions] == [sp.true, sp.true, sp.true]
+    assert [substitute(region.open_inside, _at(region, 0, 0, 0)) for region in regions] == [sp.true, sp.true, sp.true]
 
 
 def test_the_boundary_is_in_but_not_in_the_interior_whatever_the_sizes() -> None:

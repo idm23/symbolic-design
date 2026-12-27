@@ -3,7 +3,7 @@
 import pytest
 import sympy as sp
 
-from symbolic_design.solids.primitives import Box, Cylinder, Sphere
+from symbolic_design.regions.primitives import Box, Cylinder, Sphere
 
 
 def test_dimensions_are_positive_symbols_of_their_own() -> None:

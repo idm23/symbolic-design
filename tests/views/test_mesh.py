@@ -10,8 +10,8 @@ import pytest
 import sympy as sp
 
 from symbolic_design.exact import Value
-from symbolic_design.solids.primitives import Box, Cylinder, Primitive, Sphere
-from symbolic_design.solids.solid import build_frame
+from symbolic_design.regions.primitives import Box, Cylinder, Primitive, Sphere
+from symbolic_design.regions.region import build_frame
 from symbolic_design.views.mesh import Mesh, mesh
 
 #: A primitive with values for its sizes.

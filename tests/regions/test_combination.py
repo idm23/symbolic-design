@@ -1,4 +1,4 @@
-"""Combinations: two solids combined into one, in coordinates of its own, by both of their conditions."""
+"""Combinations: two regions combined into one, in coordinates of its own, by both of their conditions."""
 
 import random
 from collections.abc import Sequence
@@ -11,19 +11,19 @@ from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
 from symbolic_design.exact import Value
-from symbolic_design.solids.combination import Combination, Operation
-from symbolic_design.solids.primitives import Box, Cylinder, Sphere
-from symbolic_design.solids.solid import IDENTITY, Solid, build_frame
+from symbolic_design.regions.combination import Combination, Operation
+from symbolic_design.regions.primitives import Box, Cylinder, Sphere
+from symbolic_design.regions.region import IDENTITY, Region, build_frame
 from symbolic_design.substitution import substitute
 
 #: Exact rotations about z with rational entries, from Pythagorean triples, so that random frames stay rational.
 _TURNS = [(Fraction(3, 5), Fraction(4, 5)), (Fraction(5, 13), Fraction(12, 13)), (Fraction(8, 17), Fraction(15, 17))]
 
 
-def _at(solid: Solid | Assembly, point: Sequence[Value]) -> dict[sp.Dummy, Value]:
-    """The substitution putting ``point`` for the coordinates of ``solid``."""
+def _at(region: Region | Assembly, point: Sequence[Value]) -> dict[sp.Dummy, Value]:
+    """The substitution putting ``point`` for the coordinates of ``region``."""
     first, second, third = point
-    return {solid.x: first, solid.y: second, solid.z: third}
+    return {region.x: first, region.y: second, region.z: third}
 
 
 def _carried(frame: sp.ImmutableMatrix, point: Sequence[Value]) -> list[sp.Expr]:
@@ -54,7 +54,7 @@ def _settled(condition: Boolean, substitution: dict[sp.Dummy, Value]) -> bool:
 
 
 def test_a_combination_has_coordinates_of_its_own() -> None:
-    """Real Dummies labelled with its name, apart from either solid's."""
+    """Real Dummies labelled with its name, apart from either region's."""
     block, ball = Box("block"), Sphere("ball")
     cut = Combination("cut", Operation.DIFFERENCE, block, ball)
     coordinates = [cut.x, cut.y, cut.z]
@@ -63,8 +63,8 @@ def test_a_combination_has_coordinates_of_its_own() -> None:
     assert not set(coordinates) & {block.x, block.y, block.z, ball.x, ball.y, ball.z}
 
 
-def test_its_conditions_are_in_its_coordinates_and_the_solids_dimensions() -> None:
-    """The solids' coordinates are gone; the frame's symbols, here the block's width, stay."""
+def test_its_conditions_are_in_its_coordinates_and_the_regions_dimensions() -> None:
+    """The regions' coordinates are gone; the frame's symbols, here the block's width, stay."""
     block, ball = Box("block"), Sphere("ball")
     cut = Combination("cut", Operation.DIFFERENCE, block, ball, build_frame(translation=(block.width / 2, 0, 0)))
     expected = {cut.x, cut.y, cut.z, block.width, block.depth, block.height, ball.radius}
@@ -84,7 +84,7 @@ def test_its_closed_condition_is_non_strict_and_its_open_condition_strict(operat
 
 
 @pytest.mark.parametrize("operation", list(Operation))
-def test_its_conditions_follow_from_the_solids_at_random_frames_sizes_and_points(operation: Operation) -> None:
+def test_its_conditions_follow_from_the_regions_at_random_frames_sizes_and_points(operation: Operation) -> None:
     """Seeded random exact rigid frames, sizes and points.
 
     A point of the rod, carried by the frame into the block's coordinates, is the same point of the combination, and
@@ -127,8 +127,8 @@ def test_its_conditions_follow_from_the_solids_at_random_frames_sizes_and_points
 def test_a_flush_cut_leaves_a_sheet_in_the_closed_condition_only() -> None:
     """A block less a box flush with its faces: a point of the cut-away top face is closed-in, though nothing is there.
 
-    This is the boundary the two solids share, where the closed condition of a difference may hold beyond the
-    solid. The open condition, which is exact for a difference, rightly leaves it out.
+    This is the boundary the two regions share, where the closed condition of a difference may hold beyond the
+    region. The open condition, which is exact for a difference, rightly leaves it out.
     """
     block, slot = Box("block"), Box("slot")
     cut = Combination("cut", Operation.DIFFERENCE, block, slot, build_frame(translation=(block.width / 2, 0, 0)))
@@ -150,7 +150,7 @@ def test_two_blocks_face_to_face_leave_a_crack_in_the_open_condition_only() -> N
     assert (_settled(row.closed_inside, shared), _settled(row.open_inside, shared)) == (True, False)
 
 
-def test_a_combination_is_a_solid() -> None:
+def test_a_combination_is_a_region() -> None:
     """It can be combined again, and placed in an assembly, like a primitive."""
     block, ball, rod = Box("block"), Sphere("ball"), Cylinder("rod")
     hollowed = Combination("hollowed", Operation.DIFFERENCE, block, ball)
@@ -163,7 +163,7 @@ def test_a_combination_is_a_solid() -> None:
         assert _settled(world.closed_inside(handled), {**sizes, **_at(world, point)}) == expected
 
 
-def test_a_solid_can_be_combined_with_itself() -> None:
+def test_a_region_can_be_combined_with_itself() -> None:
     """A ball and the same ball moved along x: the two placements of its coordinates are kept apart."""
     ball = Sphere("ball")
     pair = Combination("pair", Operation.UNION, ball, ball, build_frame(translation=(3, 0, 0)))

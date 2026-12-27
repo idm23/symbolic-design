@@ -1,4 +1,4 @@
-"""Primitive solids: boxes, spheres and cylinders, each with dimensions and coordinates of its own.
+"""Primitive regions: boxes, spheres and cylinders, each with dimensions and coordinates of its own.
 
 A primitive is never given its sizes. It makes a symbol for each, a SymPy
 ``Dummy`` that is positive and equal only to itself, so every primitive is
@@ -19,7 +19,7 @@ Every primitive is centred on the origin of its own coordinates: a box spans
 ``-width / 2`` to ``width / 2`` along x, and likewise its depth along y and
 its height along z; a sphere is centred on the origin; a cylinder runs along
 the z axis from ``-length / 2`` to ``length / 2``. Where a primitive sits
-among other solids is not the primitive's business.
+among other regions is not the primitive's business.
 
 A primitive is closed: the points on its boundary are in it. Being inside is
 a conjunction of polynomial inequalities in the coordinates and the

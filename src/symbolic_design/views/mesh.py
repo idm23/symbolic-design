@@ -1,10 +1,10 @@
-"""Triangle meshes of solids, for viewing.
+"""Triangle meshes of regions, for viewing.
 
-A mesh is a picture of a solid at one choice of sizes, never a part of the
+A mesh is a picture of a region at one choice of sizes, never a part of the
 design: the design stays symbolic, and a mesh is drawn from it once every
 symbol has a value. Vertices are floats, in the coordinates a frame places
-the solid in, and every triangle runs counterclockwise seen from outside the
-solid.
+the region in, and every triangle runs counterclockwise seen from outside the
+region.
 
 A primitive's surface is known, and is meshed directly. Its vertices are
 repeated along creases (a box's edges, a cylinder's rims), so that a viewer,
@@ -20,7 +20,7 @@ inequality's margin is how much its greater side exceeds its lesser; *and*
 takes the least of its parts' margins, *or* the greatest, and *not* turns a
 margin over. Sampling sees only volume, so a surface of no volume, such as
 the sheet a flush cut leaves in a closed condition, is not drawn: the
-picture is of the regularized solid. Its edges come out bevelled by about
+picture is of the regularized region. Its edges come out bevelled by about
 one grid step.
 """
 
@@ -35,9 +35,9 @@ from skimage.measure import marching_cubes
 from sympy.logic.boolalg import Boolean, BooleanFalse, BooleanTrue
 
 from symbolic_design.exact import Value
-from symbolic_design.solids.combination import Combination, Operation
-from symbolic_design.solids.primitives import Box, Cylinder, Primitive, Sphere
-from symbolic_design.solids.solid import IDENTITY, Solid
+from symbolic_design.regions.combination import Combination, Operation
+from symbolic_design.regions.primitives import Box, Cylinder, Primitive, Sphere
+from symbolic_design.regions.region import IDENTITY, Region
 from symbolic_design.substitution import Replaced, substitute
 
 #: For each face of the unit cube, a corner and two edges whose cross product points out of the cube.
@@ -53,9 +53,9 @@ _CUBE_FACES: tuple[tuple[tuple[int, int, int], tuple[int, int, int], tuple[int, 
 
 @dataclass(frozen=True, eq=False)
 class Mesh:
-    """Triangles approximating a solid's surface.
+    """Triangles approximating a region's surface.
 
-    ``vertices`` is ``n`` by 3, in the coordinates the solid is placed in.
+    ``vertices`` is ``n`` by 3, in the coordinates the region is placed in.
     ``triangles`` is ``m`` by 3, each row three indices into ``vertices``,
     counterclockwise seen from outside.
     """
@@ -73,7 +73,7 @@ def mesh(
     """A mesh of ``part`` placed by ``frame``, its sizes and the frame given values by ``substitution``.
 
     A point ``p`` of the part is drawn at ``frame * (p, 1)``; the frame is
-    best made by :func:`~symbolic_design.solids.solid.build_frame`, and may
+    best made by :func:`~symbolic_design.regions.region.build_frame`, and may
     use any part's dimensions, ``part``'s own included. Curved surfaces are
     cut into ``segments`` around each circle, and a combination is sampled
     ``segments`` across its longest side.
@@ -85,7 +85,7 @@ def mesh(
         ``frame`` without a value, ``frame`` is not 4 by 4, or ``segments``
         is less than 3.
     TypeError
-        When a solid in a combination is neither a primitive nor a
+        When a region in a combination is neither a primitive nor a
         combination, so has no known extent.
     """
     if segments < 3:
@@ -111,7 +111,7 @@ def mesh(
 
 
 def _numbers(
-    part: Solid, sizes: Sequence[sp.Expr], frame: sp.ImmutableMatrix, substitution: Mapping[Replaced, Value]
+    part: Region, sizes: Sequence[sp.Expr], frame: sp.ImmutableMatrix, substitution: Mapping[Replaced, Value]
 ) -> tuple[list[float], NDArray[np.float64]]:
     """``sizes`` and ``frame`` in floats once ``substitution`` is made.
 
@@ -211,7 +211,7 @@ def _sampled(part: Combination, substitution: Mapping[Replaced, Value], segments
         When ``substitution`` leaves a symbol other than the part's
         coordinates without a value.
     TypeError
-        When the part, or a solid in it, is neither a primitive nor a
+        When the part, or a region in it, is neither a primitive nor a
         combination, so has no known extent, or its condition is built of
         something other than inequalities, *and*, *or* and *not*.
     """
@@ -269,13 +269,13 @@ def _margin(
             raise TypeError(f"only inequalities, and, or and not can be drawn, not {type(condition).__name__}")
 
 
-def _extent(part: Solid, substitution: Mapping[Replaced, Value]) -> tuple[NDArray, NDArray]:
+def _extent(part: Region, substitution: Mapping[Replaced, Value]) -> tuple[NDArray, NDArray]:
     """The least and greatest corners of a box, in ``part``'s coordinates, that holds all of it.
 
     Raises
     ------
     TypeError
-        When the part, or a solid in it, is neither a primitive nor a
+        When the part, or a region in it, is neither a primitive nor a
         combination.
     """
     match part:
