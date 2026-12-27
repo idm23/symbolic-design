@@ -24,9 +24,14 @@ class _Below:
     z: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.z", real=True))
 
     @property
-    def inside(self) -> Boolean:
+    def closed_inside(self) -> Boolean:
         """At or below the plane."""
         return sp.Le(self.z, 0)
+
+    @property
+    def open_inside(self) -> Boolean:
+        """Strictly below the plane."""
+        return sp.Lt(self.z, 0)
 
 
 def test_each_part_is_one_named_surface_where_the_assembly_places_it() -> None:
