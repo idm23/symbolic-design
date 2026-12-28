@@ -8,6 +8,7 @@ import pytest
 import sympy as sp
 
 from symbolic_design.assembly import Assembly, Edge
+from symbolic_design.directions import Axis
 from symbolic_design.exact import Value
 from symbolic_design.joints import Prismatic, Revolute
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
@@ -150,7 +151,7 @@ def test_a_joint_moves_its_region_after_the_frame_places_it() -> None:
     """An arm turned by a joint on a post, a slider on the arm: frames compose through each joint's motion."""
     world = Assembly("world")
     post, arm, slider = Box("post"), Box("arm"), Sphere("slider")
-    turn, slide = Revolute("turn"), Prismatic("slide", (1, 0, 0))
+    turn, slide = Revolute("turn"), Prismatic("slide", Axis.X)
     up, out = build_frame(translation=(0, 0, 1)), build_frame(translation=(2, 0, 0))
     world.place(post, IDENTITY)
     world.place(arm, up, on=post, joint=turn)
@@ -166,7 +167,7 @@ def test_being_inside_follows_the_joints() -> None:
     """The slider, 2 out along the arm and slid 1 more, sits at (0, 3, 1) once the arm turns a quarter about z."""
     world = Assembly("world")
     post, arm, slider = Box("post"), Box("arm"), Sphere("slider")
-    turn, slide = Revolute("turn"), Prismatic("slide", (1, 0, 0))
+    turn, slide = Revolute("turn"), Prismatic("slide", Axis.X)
     world.place(post, IDENTITY)
     world.place(arm, build_frame(translation=(0, 0, 1)), on=post, joint=turn)
     world.place(slider, build_frame(translation=(2, 0, 0)), on=arm, joint=slide)

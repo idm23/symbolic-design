@@ -7,9 +7,9 @@ the parent being the assembly or a region placed before. A frame may use any
 symbols: dimensions of the region, of its parent or of any other part.
 
 An edge may carry a joint (:mod:`~symbolic_design.joints`), which moves the
-region on its parent after the frame places it: a turn or a slide by the
-joint's own variable. Moving a region moves everything placed on it. An edge
-with no joint welds the region where the frame puts it.
+region on its parent after the frame places it: a rigid motion in the joint's
+own variables, such as a turn or a slide. Moving a region moves everything
+placed on it. An edge with no joint welds the region where the frame puts it.
 
 Nothing about a region changes when it is placed: the assembly only relates
 coordinates. :meth:`Assembly.frame` composes the edges from the assembly down
@@ -95,15 +95,17 @@ class Assembly:
         ------
         ValueError
             When ``child`` is already placed, ``on`` is not, ``joint`` already
-            moves another region, or ``frame`` is not a rigid frame
-            (:func:`~symbolic_design.regions.region.as_frame`).
+            moves another region, or ``frame`` or the joint's motion is not a
+            rigid frame (:func:`~symbolic_design.regions.region.as_frame`).
         """
         if child in self._edges:
             raise ValueError(f"{child.name} is already placed in {self.name}")
         if on is not None and on not in self._edges:
             raise ValueError(f"place {on.name} in {self.name} before placing on it")
-        if joint is not None and joint in self.joints:
-            raise ValueError(f"{joint.name} already moves a region of {self.name}")
+        if joint is not None:
+            if joint in self.joints:
+                raise ValueError(f"{joint.name} already moves a region of {self.name}")
+            as_frame(joint.motion)
         self._edges[child] = Edge(self if on is None else on, child, as_frame(frame), joint)
 
     def frame(self, region: Region) -> sp.ImmutableMatrix:
