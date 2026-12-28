@@ -4,8 +4,10 @@ import random
 
 import numpy as np
 import pytest
+import sympy as sp
 
 from symbolic_design.assembly import Assembly
+from symbolic_design.joints import Revolute
 from symbolic_design.rays import cast
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Frustum, HalfSpace, Sphere
@@ -119,3 +121,22 @@ def test_a_missing_value_is_named() -> None:
     ball = Sphere("ball")
     with pytest.raises(ValueError, match=r"to cast rays at ball, give values for _ball\.radius"):
         cast(_alone(ball), {}, [0, 0, 5], [[0, 0, -1]])
+
+
+def test_a_joint_moves_what_rays_meet() -> None:
+    """A ball welded 3 out along x on a small hub, the hub turning about z: rays down y find the ball where it swung.
+
+    A joint turns its region about the region's own origin, so the ball swings round the hub's centre, not its own.
+    """
+    hub, ball, turn = Box("hub"), Sphere("ball"), Revolute("turn")
+    world = Assembly("world")
+    world.place(hub, build_frame(), joint=turn)
+    world.place(ball, build_frame(translation=(3, 0, 0)), on=hub)
+    sizes = {hub.width: 0.5, hub.depth: 0.5, hub.height: 0.5, ball.radius: 1}
+    origins, directions = [[3, 10, 0], [0, 10, 0]], [[0, -1, 0], [0, -1, 0]]
+    unturned = cast(world, {**sizes, turn.angle: 0}, origins, directions)
+    turned = cast(world, {**sizes, turn.angle: sp.pi / 2}, origins, directions)
+    assert unturned.part.tolist() == [1, 0]
+    assert unturned.distance == pytest.approx([9, 9.75])
+    assert turned.part.tolist()[1] == 1
+    assert turned.distance == pytest.approx([np.inf, 6])

@@ -1,4 +1,4 @@
-"""Assemblies: regions placed by frames on each other, composed down to the assembly's own coordinates."""
+"""Assemblies: regions placed by frames and joints on each other, composed down to the assembly's own coordinates."""
 
 import random
 from collections.abc import Sequence
@@ -9,6 +9,7 @@ import sympy as sp
 
 from symbolic_design.assembly import Assembly, Edge
 from symbolic_design.exact import Value
+from symbolic_design.joints import Prismatic, Revolute
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
 from symbolic_design.regions.region import IDENTITY, Region, build_frame
 from symbolic_design.substitution import substitute
@@ -143,6 +144,56 @@ def test_only_placed_regions_have_frames() -> None:
         world.closed_inside(ball)
     with pytest.raises(ValueError, match="ball is not placed in world"):
         world.open_inside(ball)
+
+
+def test_a_joint_moves_its_region_after_the_frame_places_it() -> None:
+    """An arm turned by a joint on a post, a slider on the arm: frames compose through each joint's motion."""
+    world = Assembly("world")
+    post, arm, slider = Box("post"), Box("arm"), Sphere("slider")
+    turn, slide = Revolute("turn"), Prismatic("slide", (1, 0, 0))
+    up, out = build_frame(translation=(0, 0, 1)), build_frame(translation=(2, 0, 0))
+    world.place(post, IDENTITY)
+    world.place(arm, up, on=post, joint=turn)
+    world.place(slider, out, on=arm, joint=slide)
+    assert world.edges[1] == Edge(post, arm, up, turn)
+    assert world.frame(arm) == up * turn.motion
+    difference = world.frame(slider) - up * turn.motion * out * slide.motion
+    assert difference.applyfunc(sp.expand) == sp.zeros(4, 4)
+    assert world.joints == (turn, slide)
+
+
+def test_being_inside_follows_the_joints() -> None:
+    """The slider, 2 out along the arm and slid 1 more, sits at (0, 3, 1) once the arm turns a quarter about z."""
+    world = Assembly("world")
+    post, arm, slider = Box("post"), Box("arm"), Sphere("slider")
+    turn, slide = Revolute("turn"), Prismatic("slide", (1, 0, 0))
+    world.place(post, IDENTITY)
+    world.place(arm, build_frame(translation=(0, 0, 1)), on=post, joint=turn)
+    world.place(slider, build_frame(translation=(2, 0, 0)), on=arm, joint=slide)
+    pose = {turn.angle: sp.pi / 2, slide.displacement: 1, slider.radius: Fraction(1, 2)}
+    inside = world.closed_inside(slider)
+    assert substitute(inside, {**pose, **_at(world, (0, 3, 1))}) == sp.true
+    assert substitute(inside, {**pose, **_at(world, (3, 0, 1))}) == sp.false
+    assert substitute(inside, {**pose, turn.angle: 0, **_at(world, (3, 0, 1))}) == sp.true
+
+
+def test_a_region_placed_without_a_joint_is_welded() -> None:
+    """No joint, no motion: the edge's placement is its frame, and the assembly lists no joints."""
+    world = Assembly("world")
+    block = Box("block")
+    frame = build_frame(translation=(1, 2, 3))
+    world.place(block, frame)
+    assert world.edges[0].placement == frame
+    assert world.joints == ()
+
+
+def test_a_joint_moves_one_region() -> None:
+    """One joint, one variable, one region moved by it."""
+    world = Assembly("world")
+    turn = Revolute("turn")
+    world.place(Box("first"), IDENTITY, joint=turn)
+    with pytest.raises(ValueError, match="turn already moves a region of world"):
+        world.place(Box("second"), IDENTITY, joint=turn)
 
 
 def test_an_assembly_needs_a_name() -> None:
