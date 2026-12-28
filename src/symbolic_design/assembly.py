@@ -4,14 +4,19 @@ An assembly is a tree. It has coordinates of its own, ``x``, ``y`` and ``z``,
 the coordinates everything in it is finally measured in, and each region in it
 is placed by an edge: a frame taking the region's coordinates to its parent's,
 the parent being the assembly or a region placed before. A frame may use any
-symbols: dimensions of the region, of its parent or of any other part, and
-later the angles and offsets of joints.
+symbols: dimensions of the region, of its parent or of any other part.
+
+An edge may carry a joint (:mod:`~symbolic_design.joints`), which moves the
+region on its parent after the frame places it: a rigid motion in the joint's
+own variables, such as a turn or a slide. Moving a region moves everything
+placed on it. An edge with no joint welds the region where the frame puts it.
 
 Nothing about a region changes when it is placed: the assembly only relates
 coordinates. :meth:`Assembly.frame` composes the edges from the assembly down
-to a region, and :meth:`Assembly.closed_inside` and :meth:`Assembly.open_inside` say
-what being in the region, and in its interior, is in the assembly's
-coordinates, by substituting for the region's own.
+to a region, each edge's frame followed by its joint's motion, and
+:meth:`Assembly.closed_inside` and :meth:`Assembly.open_inside` say what
+being in the region, and in its interior, is in the assembly's coordinates,
+by substituting for the region's own.
 """
 
 from dataclasses import dataclass, field
@@ -19,22 +24,31 @@ from dataclasses import dataclass, field
 import sympy as sp
 from sympy.logic.boolalg import Boolean
 
+from symbolic_design.joints import Joint
 from symbolic_design.regions.region import Region, as_frame, into_frame
 from symbolic_design.substitution import substitute
 
 
 @dataclass(frozen=True)
 class Edge:
-    """``child`` placed by ``frame`` in the coordinates of ``parent``."""
+    """``child`` placed by ``frame`` in the coordinates of ``parent``, then moved by ``joint``, or welded without."""
 
     parent: "Region | Assembly"
     child: Region
     frame: sp.ImmutableMatrix
+    joint: Joint | None = None
+
+    @property
+    def placement(self) -> sp.ImmutableMatrix:
+        """The frame taking ``child``'s coordinates to ``parent``'s: ``frame``, then the joint's motion."""
+        if self.joint is None:
+            return self.frame
+        return sp.ImmutableMatrix(self.frame * self.joint.motion)
 
 
 @dataclass(frozen=True, eq=False)
 class Assembly:
-    """Regions placed by frames, each in the assembly's coordinates or a region's placed before it."""
+    """Regions placed by frames, and moved by joints, each in the assembly's coordinates or a region's placed before."""
 
     name: str
     x: sp.Dummy = field(init=False)
@@ -65,23 +79,37 @@ class Assembly:
         """The regions, in the order they were placed."""
         return tuple(self._edges)
 
-    def place(self, child: Region, frame: sp.MatrixBase, on: Region | None = None) -> None:
+    @property
+    def joints(self) -> tuple[Joint, ...]:
+        """The joints, in the order the regions they move were placed."""
+        return tuple(edge.joint for edge in self._edges.values() if edge.joint is not None)
+
+    def place(
+        self, child: Region, frame: sp.MatrixBase, on: Region | None = None, *, joint: Joint | None = None
+    ) -> None:
         """Place ``child`` by ``frame`` in the coordinates of ``on``, or of the assembly when ``on`` is not given.
+
+        With a ``joint``, ``child`` then moves by it, in the coordinates ``frame`` sets up; without one it is welded.
 
         Raises
         ------
         ValueError
-            When ``child`` is already placed, ``on`` is not, or ``frame`` is
-            not a rigid frame (:func:`~symbolic_design.regions.region.as_frame`).
+            When ``child`` is already placed, ``on`` is not, ``joint`` already
+            moves another region, or ``frame`` or the joint's motion is not a
+            rigid frame (:func:`~symbolic_design.regions.region.as_frame`).
         """
         if child in self._edges:
             raise ValueError(f"{child.name} is already placed in {self.name}")
         if on is not None and on not in self._edges:
             raise ValueError(f"place {on.name} in {self.name} before placing on it")
-        self._edges[child] = Edge(self if on is None else on, child, as_frame(frame))
+        if joint is not None:
+            if joint in self.joints:
+                raise ValueError(f"{joint.name} already moves a region of {self.name}")
+            as_frame(joint.motion)
+        self._edges[child] = Edge(self if on is None else on, child, as_frame(frame), joint)
 
     def frame(self, region: Region) -> sp.ImmutableMatrix:
-        """The frame taking ``region``'s coordinates to the assembly's: the edges from the assembly down, composed.
+        """The frame taking ``region``'s coordinates to the assembly's: the edges' placements from the assembly down.
 
         Raises
         ------
@@ -90,8 +118,8 @@ class Assembly:
         """
         edge = self._edge(region)
         if isinstance(edge.parent, Assembly):
-            return edge.frame
-        return sp.ImmutableMatrix(self.frame(edge.parent) * edge.frame)
+            return edge.placement
+        return sp.ImmutableMatrix(self.frame(edge.parent) * edge.placement)
 
     def closed_inside(self, region: Region) -> Boolean:
         """The condition of being in ``region``, in the assembly's coordinates.
