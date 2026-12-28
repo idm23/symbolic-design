@@ -13,7 +13,7 @@ import plotly.graph_objects as go
 from symbolic_design.assembly import Assembly
 from symbolic_design.exact import Value
 from symbolic_design.regions.combination import Combination
-from symbolic_design.regions.primitives import Box, Cylinder, Primitive, Sphere
+from symbolic_design.regions.primitives import Primitive
 from symbolic_design.regions.region import Region
 from symbolic_design.substitution import Replaced
 from symbolic_design.views.mesh import mesh
@@ -80,7 +80,7 @@ def _drawable(region: Region) -> Primitive | Combination:
     TypeError
         When it is not.
     """
-    if not isinstance(region, Box | Sphere | Cylinder | Combination):
+    if not isinstance(region, Primitive | Combination):
         kind = type(region).__name__
         raise TypeError(f"only primitives and combinations can be drawn so far, and {region.name} is a {kind}")
     return region

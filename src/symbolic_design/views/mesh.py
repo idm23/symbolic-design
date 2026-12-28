@@ -7,9 +7,11 @@ the region in, and every triangle runs counterclockwise seen from outside the
 region.
 
 A primitive's surface is known, and is meshed directly. Its vertices are
-repeated along creases (a box's edges, a cylinder's rims), so that a viewer,
-which shades by averaging the normals of the triangles meeting at a vertex,
-shades each face on its own and the creases stay sharp.
+repeated along creases (a box's edges, a cylinder's or frustum's rims), so
+that a viewer, which shades by averaging the normals of the triangles meeting
+at a vertex, shades each face on its own and the creases stay sharp. A
+half-space is unbounded, so has no mesh of its own; a combination that a
+bounded region limits, such as a block cut flat by one, is drawn.
 
 A combination's surface is not written down anywhere: it is where the
 combination's condition changes from holding to failing. To draw it, the
@@ -36,7 +38,7 @@ from sympy.logic.boolalg import Boolean, BooleanFalse, BooleanTrue
 
 from symbolic_design.exact import Value
 from symbolic_design.regions.combination import Combination, Operation
-from symbolic_design.regions.primitives import Box, Cylinder, Primitive, Sphere
+from symbolic_design.regions.primitives import Box, Cylinder, Frustum, HalfSpace, Primitive, Sphere
 from symbolic_design.regions.region import IDENTITY, Region
 from symbolic_design.substitution import Replaced, substitute
 
@@ -82,8 +84,8 @@ def mesh(
     ------
     ValueError
         When ``substitution`` leaves a symbol in ``part``'s sizes or in
-        ``frame`` without a value, ``frame`` is not 4 by 4, or ``segments``
-        is less than 3.
+        ``frame`` without a value, ``frame`` is not 4 by 4, ``segments``
+        is less than 3, or ``part`` is unbounded.
     TypeError
         When a region in a combination is neither a primitive nor a
         combination, so has no known extent.
@@ -103,7 +105,14 @@ def mesh(
             local = _sphere(radius, segments)
         case Cylinder():
             (radius, length), placement = _numbers(part, [part.radius, part.length], frame, substitution)
-            local = _cylinder(radius, length, segments)
+            local = _frustum(radius, radius, length, segments)
+        case Frustum():
+            (bottom, top, length), placement = _numbers(
+                part, [part.bottom_radius, part.top_radius, part.length], frame, substitution
+            )
+            local = _frustum(bottom, top, length, segments)
+        case HalfSpace():
+            raise ValueError(f"{part.name} is unbounded, so has no mesh: cut it from a region or keep what they share")
         case Combination():
             _, placement = _numbers(part, [], frame, substitution)
             local = _sampled(part, substitution, segments)
@@ -163,12 +172,15 @@ def _sphere(radius: float, segments: int) -> Mesh:
     return Mesh(vertices.astype(np.float64), np.array(triangles, dtype=np.intp))
 
 
-def _cylinder(radius: float, length: float, segments: int) -> Mesh:
-    """The cylinder of ``radius`` and ``length`` about the z axis, centred: a side and two caps, each with own rims."""
+def _frustum(bottom_radius: float, top_radius: float, length: float, segments: int) -> Mesh:
+    """The frustum of ``length`` about the z axis, centred: a side and two caps, each with its own rims.
+
+    With the radii equal it is a cylinder.
+    """
     azimuths = np.linspace(0, 2 * np.pi, segments, endpoint=False)
-    circle = radius * np.column_stack([np.cos(azimuths), np.sin(azimuths)])
-    bottom = np.column_stack([circle, np.full(segments, -length / 2)])
-    top = np.column_stack([circle, np.full(segments, length / 2)])
+    circle = np.column_stack([np.cos(azimuths), np.sin(azimuths)])
+    bottom = np.column_stack([bottom_radius * circle, np.full(segments, -length / 2)])
+    top = np.column_stack([top_radius * circle, np.full(segments, length / 2)])
     # Side rims at 0 and segments, top cap at 2 segments (centre first), bottom cap after it.
     vertices = np.vstack([top, bottom, [0, 0, length / 2], top, [0, 0, -length / 2], bottom])
     top_centre, bottom_centre = 2 * segments, 3 * segments + 1
@@ -209,7 +221,7 @@ def _sampled(part: Combination, substitution: Mapping[Replaced, Value], segments
     ------
     ValueError
         When ``substitution`` leaves a symbol other than the part's
-        coordinates without a value.
+        coordinates without a value, or the part is unbounded.
     TypeError
         When the part, or a region in it, is neither a primitive nor a
         combination, so has no known extent, or its condition is built of
@@ -220,6 +232,8 @@ def _sampled(part: Combination, substitution: Mapping[Replaced, Value], segments
     if left:
         raise ValueError(f"to draw {part.name}, give values for {', '.join(left)}")
     low, high = _extent(part, substitution)
+    if not (np.all(np.isfinite(low)) and np.all(np.isfinite(high))):
+        raise ValueError(f"{part.name} is unbounded, so has no mesh: cut it from a region or keep what they share")
     nothing = Mesh(np.zeros((0, 3), dtype=np.float64), np.zeros((0, 3), dtype=np.intp))
     if np.any(high <= low):
         return nothing
@@ -272,6 +286,8 @@ def _margin(
 def _extent(part: Region, substitution: Mapping[Replaced, Value]) -> tuple[NDArray, NDArray]:
     """The least and greatest corners of a box, in ``part``'s coordinates, that holds all of it.
 
+    Where the part is unbounded, so is the box: its corners are infinite along each axis the part runs on forever.
+
     Raises
     ------
     TypeError
@@ -289,13 +305,18 @@ def _extent(part: Region, substitution: Mapping[Replaced, Value]) -> tuple[NDArr
             radius, length = _number(part.radius, substitution), _number(part.length, substitution)
             half = np.array([radius, radius, length / 2])
             return -half, half
+        case Frustum():
+            bottom, top = _number(part.bottom_radius, substitution), _number(part.top_radius, substitution)
+            radius, length = max(bottom, top), _number(part.length, substitution)
+            half = np.array([radius, radius, length / 2])
+            return -half, half
+        case HalfSpace():
+            return np.full(3, -np.inf), np.array([np.inf, np.inf, 0.0])
         case Combination():
             first_low, first_high = _extent(part.first, substitution)
             second_low, second_high = _extent(part.second, substitution)
             frame = np.array(substitute(part.frame, substitution), dtype=np.float64)
-            corners = np.array([[a, b, c] for a in (0, 1) for b in (0, 1) for c in (0, 1)], dtype=np.float64)
-            moved = (second_low + corners * (second_high - second_low)) @ frame[:3, :3].T + frame[:3, 3]
-            placed_low, placed_high = moved.min(axis=0), moved.max(axis=0)
+            placed_low, placed_high = _placed(second_low, second_high, frame)
             match part.operation:
                 case Operation.UNION:
                     return np.minimum(first_low, placed_low), np.maximum(first_high, placed_high)
@@ -306,6 +327,21 @@ def _extent(part: Region, substitution: Mapping[Replaced, Value]) -> tuple[NDArr
         case _:
             kind = type(part).__name__
             raise TypeError(f"only primitives and combinations can be drawn so far, and {part.name} is a {kind}")
+
+
+def _placed(low: NDArray, high: NDArray, frame: NDArray) -> tuple[NDArray, NDArray]:
+    """The least and greatest corners of a box, square to the axes, holding the box from ``low`` to ``high`` placed by
+    ``frame``.
+
+    Each placed coordinate is the frame's translation plus a sum of the box's coordinates times the rotation's
+    entries, and each term is least and greatest at one end or the other of its coordinate's span. A term whose entry
+    is zero is zero, even along an axis the box is infinite on.
+    """
+    rotation, translation = frame[:3, :3], frame[:3, 3]
+    with np.errstate(invalid="ignore"):
+        ends = np.stack([rotation * low, rotation * high])
+    ends = np.where(rotation == 0, 0.0, ends)
+    return translation + ends.min(axis=0).sum(axis=1), translation + ends.max(axis=0).sum(axis=1)
 
 
 def _number(size: sp.Expr, substitution: Mapping[Replaced, Value]) -> float:

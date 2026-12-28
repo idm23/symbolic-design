@@ -16,23 +16,23 @@ from symbolic_design.views.figure import figure
 
 
 @dataclass(frozen=True, eq=False)
-class _Below:
-    """A region that is not a primitive: everything below the plane z = 0."""
+class _Everywhere:
+    """A region that is neither a primitive nor a combination: all of space."""
 
     name: str
-    x: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.x", real=True))
-    y: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.y", real=True))
-    z: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.z", real=True))
+    x: sp.Dummy = field(default_factory=lambda: sp.Dummy("everywhere.x", real=True))
+    y: sp.Dummy = field(default_factory=lambda: sp.Dummy("everywhere.y", real=True))
+    z: sp.Dummy = field(default_factory=lambda: sp.Dummy("everywhere.z", real=True))
 
     @property
     def closed_inside(self) -> Boolean:
-        """At or below the plane."""
-        return sp.Le(self.z, 0)
+        """Always."""
+        return sp.true
 
     @property
     def open_inside(self) -> Boolean:
-        """Strictly below the plane."""
-        return sp.Lt(self.z, 0)
+        """Always."""
+        return sp.true
 
 
 def test_each_part_is_one_named_surface_where_the_assembly_places_it() -> None:
@@ -76,6 +76,6 @@ def test_a_combination_is_drawn_as_one_surface() -> None:
 def test_only_primitives_and_combinations_are_drawn_so_far() -> None:
     """Any region can be placed, but only primitives and combinations have meshes yet."""
     world = Assembly("world")
-    world.place(_Below("ground"), IDENTITY)
-    with pytest.raises(TypeError, match="only primitives and combinations can be drawn so far, and ground is a _Below"):
+    world.place(_Everywhere("space"), IDENTITY)
+    with pytest.raises(TypeError, match="can be drawn so far, and space is a _Everywhere"):
         figure(world, {})

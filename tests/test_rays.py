@@ -1,41 +1,18 @@
 """Rays cast at an assembly: the first region each meets, how far along, and the surface's normal there."""
 
 import random
-from dataclasses import dataclass, field
 
 import numpy as np
 import pytest
-import sympy as sp
-from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
 from symbolic_design.rays import cast
 from symbolic_design.regions.combination import Combination, Operation
-from symbolic_design.regions.primitives import Box, Sphere
+from symbolic_design.regions.primitives import Box, Frustum, HalfSpace, Sphere
 from symbolic_design.regions.region import build_frame
 
 
-@dataclass(frozen=True, eq=False)
-class _Below:
-    """An unbounded region: everything below the plane z = 0."""
-
-    name: str
-    x: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.x", real=True))
-    y: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.y", real=True))
-    z: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.z", real=True))
-
-    @property
-    def closed_inside(self) -> Boolean:
-        """At or below the plane."""
-        return sp.Le(self.z, 0)
-
-    @property
-    def open_inside(self) -> Boolean:
-        """Strictly below the plane."""
-        return sp.Lt(self.z, 0)
-
-
-def _alone(region: Box | Sphere | Combination | _Below) -> Assembly:
+def _alone(region: Box | Sphere | Frustum | Combination | HalfSpace) -> Assembly:
     """An assembly holding only ``region``, where it stands."""
     world = Assembly("world")
     world.place(region, build_frame())
@@ -118,9 +95,23 @@ def test_the_nearer_part_is_met() -> None:
 
 def test_an_unbounded_region_is_met_or_missed() -> None:
     """Everything below z = 0, from height 2: met going down, missed going up, and met at once from below."""
-    hits = cast(_alone(_Below("ground")), {}, [[0, 0, 2], [0, 0, 2], [0, 0, -1]], [[0, 0, -1], [0, 0, 1], [1, 0, 0]])
+    hits = cast(_alone(HalfSpace("ground")), {}, [[0, 0, 2], [0, 0, 2], [0, 0, -1]], [[0, 0, -1], [0, 0, 1], [1, 0, 0]])
     assert hits.distance == pytest.approx([2, np.inf, 0])
     assert hits.normal == pytest.approx(np.array([[0, 0, 1], [0, 0, 0], [-1, 0, 0]]))
+
+
+def test_a_ray_meets_a_frustum_at_the_radius_of_its_height() -> None:
+    """Rays level with the axis, near the ends and halfway, meet the side at the radius of their height.
+
+    The frustum narrows going up, so its side faces up a little as well as out.
+    """
+    taper = Frustum("taper")
+    sizes = {taper.bottom_radius: 2, taper.top_radius: 1, taper.length: 4}
+    heights = [-1.5, 0.0, 1.5]
+    hits = cast(_alone(taper), sizes, [[-5, 0, height] for height in heights], [[1, 0, 0]] * 3)
+    assert hits.distance == pytest.approx([5 - (1.5 - height / 4) for height in heights])
+    facing = np.array([-1, 0, 1 / 4]) / np.linalg.norm([-1, 0, 1 / 4])
+    assert hits.normal == pytest.approx(np.array([facing] * 3))
 
 
 def test_a_missing_value_is_named() -> None:
