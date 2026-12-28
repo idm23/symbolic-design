@@ -1,4 +1,4 @@
-"""Meshes of primitives: centred, on the surface, closed, facing out, and placed by a frame."""
+"""Meshes of primitives: centred, on the surface, closed, facing out, and placed by a frame; none of a half-space."""
 
 import math
 import random
@@ -10,7 +10,8 @@ import pytest
 import sympy as sp
 
 from symbolic_design.exact import Value
-from symbolic_design.regions.primitives import Box, Cylinder, Primitive, Sphere
+from symbolic_design.regions.combination import Combination, Operation
+from symbolic_design.regions.primitives import Box, Cylinder, Frustum, HalfSpace, Primitive, Sphere
 from symbolic_design.regions.region import build_frame
 from symbolic_design.views.mesh import Mesh, mesh
 
@@ -34,6 +35,12 @@ def _cylinder() -> tuple[Primitive, dict[sp.Dummy, Value]]:
     """A cylinder of radius a half and length four."""
     cylinder = Cylinder("rod")
     return cylinder, {cylinder.radius: 0.5, cylinder.length: 4}
+
+
+def _frustum() -> tuple[Primitive, dict[sp.Dummy, Value]]:
+    """A frustum narrowing from radius one to a quarter over length two."""
+    frustum = Frustum("taper")
+    return frustum, {frustum.bottom_radius: 1, frustum.top_radius: 0.25, frustum.length: 2}
 
 
 def _volume(surface: Mesh) -> float:
@@ -69,7 +76,7 @@ def test_a_cylinder_is_a_centred_prism_on_a_polygon_in_its_circle() -> None:
     assert _volume(surface) == pytest.approx(12 / 2 * 0.5**2 * math.sin(2 * math.pi / 12) * 4)
 
 
-@pytest.mark.parametrize("sized", [_box, _sphere, _cylinder])
+@pytest.mark.parametrize("sized", [_box, _sphere, _cylinder, _frustum])
 @pytest.mark.parametrize("segments", [3, 4, 7, 64])
 def test_a_mesh_is_closed_and_faces_out(sized: Sized, segments: int) -> None:
     """With repeated vertices joined, every edge is crossed once each way, and the enclosed volume is positive."""
@@ -86,7 +93,7 @@ def test_a_mesh_is_closed_and_faces_out(sized: Sized, segments: int) -> None:
     assert _volume(surface) > 0
 
 
-@pytest.mark.parametrize("sized", [_box, _sphere, _cylinder])
+@pytest.mark.parametrize("sized", [_box, _sphere, _cylinder, _frustum])
 def test_a_frame_places_the_mesh(sized: Sized) -> None:
     """Placed by a seeded random rigid frame, each vertex is the frame applied to the unplaced vertex."""
     rng = random.Random(20261224)
@@ -99,6 +106,44 @@ def test_a_frame_places_the_mesh(sized: Sized) -> None:
         frame = build_frame(translation=translation, rotation=rotation)
         expected = local @ np.array(rotation, dtype=np.float64).T + np.array(translation, dtype=np.float64)
         assert mesh(part, sizes, frame=frame).vertices == pytest.approx(expected)
+
+
+def test_a_frustum_is_a_prism_tapering_between_polygons_in_its_end_circles() -> None:
+    """Rim vertices are at each end's radius, and the volume is that of the frustum on the two inscribed polygons."""
+    frustum, sizes = _frustum()
+    surface = mesh(frustum, sizes, segments=12)
+    distances = np.linalg.norm(surface.vertices[:, :2], axis=1)
+    rims = {height: set(np.round(distances[surface.vertices[:, 2] == height], 12).tolist()) for height in (-1.0, 1.0)}
+    assert rims == {-1.0: {0.0, 1.0}, 1.0: {0.0, 0.25}}
+    bottom, top = (12 / 2 * radius**2 * math.sin(2 * math.pi / 12) for radius in (1, 0.25))
+    assert _volume(surface) == pytest.approx(2 / 3 * (bottom + top + math.sqrt(bottom * top)))
+
+
+def test_a_half_space_alone_has_no_mesh() -> None:
+    """It runs on forever, alone or joined to a bounded region."""
+    ground, ball = HalfSpace("ground"), Sphere("ball")
+    with pytest.raises(ValueError, match="ground is unbounded, so has no mesh"):
+        mesh(ground, {})
+    joined = Combination("joined", Operation.UNION, ball, ground, build_frame())
+    with pytest.raises(ValueError, match="joined is unbounded, so has no mesh"):
+        mesh(joined, {ball.radius: 1})
+
+
+def test_a_block_cut_flat_by_a_turned_half_space_is_drawn() -> None:
+    """A unit cube cut by the half-space turned a quarter about x, so its plane is y = 0: the half with y >= 0 is left.
+
+    Turned, the half-space is unbounded along x and z and on one side along y, and the cube bounds what is left.
+    """
+    block, ground = Box("block"), HalfSpace("ground")
+    turned = build_frame(rotation=sp.rot_axis1(sp.pi / 2))
+    halved = Combination("halved", Operation.DIFFERENCE, block, ground, turned)
+    kept = Combination("kept", Operation.INTERSECTION, block, ground, turned)
+    sizes = {block.width: 1, block.depth: 1, block.height: 1}
+    for part, low, high in ((halved, 0.0, 0.5), (kept, -0.5, 0.0)):
+        vertices = mesh(part, sizes, segments=20).vertices
+        assert vertices[:, 1].min() == pytest.approx(low, abs=0.06)
+        assert vertices[:, 1].max() == pytest.approx(high, abs=0.06)
+        assert vertices[:, [0, 2]].min() == pytest.approx(-0.5, abs=0.06)
 
 
 def test_a_frame_can_use_its_own_part_s_size() -> None:

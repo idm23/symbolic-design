@@ -1,11 +1,12 @@
-"""Primitive regions: boxes, spheres and cylinders, each with dimensions and coordinates of its own.
+"""Primitive regions: boxes, spheres, cylinders, frustums and half-spaces, each with coordinates of its own.
 
 A primitive is never given its sizes. It makes a symbol for each, a SymPy
 ``Dummy`` that is positive and equal only to itself, so every primitive is
-a genuine box, sphere or cylinder whatever its sizes turn out to be, and no
-two primitives share a dimension by accident. Sizes are given later, by
-substituting values or relations for these symbols
-(:func:`~symbolic_design.substitution.substitute`).
+a genuine box, sphere, cylinder or frustum whatever its sizes turn out to
+be, and no two primitives share a dimension by accident. Sizes are given
+later, by substituting values or relations for these symbols
+(:func:`~symbolic_design.substitution.substitute`). A half-space has no
+sizes at all.
 
 A primitive likewise makes its own coordinates ``x``, ``y`` and ``z``,
 real ``Dummy`` symbols, and says what it is by the condition on them of being
@@ -15,11 +16,12 @@ The name is a label for reading only: a dimension prints as
 ``_pin.radius``, but two primitives named alike are still two primitives.
 A primitive equals only itself.
 
-Every primitive is centred on the origin of its own coordinates: a box spans
+Every primitive is laid about the origin of its own coordinates: a box spans
 ``-width / 2`` to ``width / 2`` along x, and likewise its depth along y and
-its height along z; a sphere is centred on the origin; a cylinder runs along
-the z axis from ``-length / 2`` to ``length / 2``. Where a primitive sits
-among other regions is not the primitive's business.
+its height along z; a sphere is centred on the origin; a cylinder or a
+frustum runs along the z axis from ``-length / 2`` to ``length / 2``; a
+half-space is everything on or below the plane ``z = 0``. Where a primitive
+sits among other regions is not the primitive's business.
 
 A primitive is closed: the points on its boundary are in it. Being inside is
 a conjunction of polynomial inequalities in the coordinates and the
@@ -113,8 +115,75 @@ class Cylinder:
         return _strict(self.closed_inside)
 
 
+@dataclass(frozen=True, eq=False)
+class Frustum:
+    """The closed truncated cone about its z axis: ``bottom_radius`` at its lower end, ``top_radius`` at its upper.
+
+    Both radii are positive, so a frustum has two flat ends and no apex; with
+    the radii equal it is a cylinder.
+    """
+
+    name: str
+    x: sp.Dummy = field(init=False)
+    y: sp.Dummy = field(init=False)
+    z: sp.Dummy = field(init=False)
+    bottom_radius: sp.Dummy = field(init=False)
+    top_radius: sp.Dummy = field(init=False)
+    length: sp.Dummy = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Make the frustum's coordinates and dimensions."""
+        _make(self, "bottom_radius", "top_radius", "length")
+
+    @property
+    def closed_inside(self) -> Boolean:
+        """Within the radius at its height, which runs straight from the bottom radius to the top, and between the ends.
+
+        The radius at height ``z`` mixes the two, each weighted by how far ``z`` is from the other end:
+        ``(bottom (length / 2 - z) + top (length / 2 + z)) / length``. Between the ends it is positive, so the
+        distance from the axis is within it exactly when the squares are, and multiplying both through by
+        ``length**2`` clears the division. At an end the mix is that end's radius alone.
+        """
+        half = self.length / 2
+        radius = self.bottom_radius * (half - self.z) + self.top_radius * (half + self.z)
+        return sp.And(sp.Le(self.length**2 * (self.x**2 + self.y**2), radius**2), _centred(self.z, self.length))
+
+    @property
+    def open_inside(self) -> Boolean:
+        """Strictly within the radius at its height and half the length of the centre: off the side and both ends."""
+        return _strict(self.closed_inside)
+
+
+@dataclass(frozen=True, eq=False)
+class HalfSpace:
+    """Every point on or below the plane ``z = 0``: unbounded, and with no dimensions.
+
+    Placed by a frame, it is everything on one side of any plane, and cutting a
+    region with it, or keeping what the two share, cuts the region flat.
+    """
+
+    name: str
+    x: sp.Dummy = field(init=False)
+    y: sp.Dummy = field(init=False)
+    z: sp.Dummy = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Make the half-space's coordinates."""
+        _make(self)
+
+    @property
+    def closed_inside(self) -> Boolean:
+        """On or below the plane."""
+        return sp.Le(self.z, 0)
+
+    @property
+    def open_inside(self) -> Boolean:
+        """Below the plane: off it."""
+        return sp.Lt(self.z, 0)
+
+
 #: Any of the primitives.
-Primitive: TypeAlias = Box | Sphere | Cylinder
+Primitive: TypeAlias = Box | Sphere | Cylinder | Frustum | HalfSpace
 
 
 def _centred(coordinate: sp.Expr, size: sp.Expr) -> Boolean:
@@ -127,7 +196,9 @@ def _strict(condition: Boolean) -> Boolean:
 
     For a primitive this is exactly its interior: each of its inequalities
     holds with equality only on a surface, which bounds the primitive and
-    has no inside of its own.
+    has no inside of its own. A frustum's side is one sheet of a double
+    cone, its other sheet lying beyond the ends where the radius would be
+    negative, so it too bounds the frustum where it holds with equality.
     """
     made_strict = {inequality: sp.Lt(inequality.lhs, inequality.rhs) for inequality in condition.atoms(sp.Le)}
     strict = condition.xreplace(made_strict)
