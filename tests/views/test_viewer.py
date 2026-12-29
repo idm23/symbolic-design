@@ -10,9 +10,10 @@ import sympy as sp
 from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
-from symbolic_design.frames import Frame, Rows
+from symbolic_design.frames import Frame
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
+from symbolic_design.rotations import RowsRotation
 from symbolic_design.substitution import substitute
 from symbolic_design.views.shader import fragment_shader
 from symbolic_design.views.viewer import viewer
@@ -47,7 +48,7 @@ def _drilled() -> tuple[Assembly, dict[sp.Dummy, float]]:
     drilled = Combination("drilled", Operation.DIFFERENCE, rounded, hole)
     world = Assembly("world")
     turn = [[0, 0, 1], [1, 0, 0], [0, 1, 0]]
-    world.place(drilled, Frame(translation=(1, -2, 0.5), rotation=Rows(turn)))
+    world.place(drilled, Frame(translation=(1, -2, 0.5), rotation=RowsRotation(turn)))
     return world, {cube.width: 2, cube.depth: 2, cube.height: 2, ball.radius: 1.3, hole.radius: 0.5, hole.length: 3}
 
 

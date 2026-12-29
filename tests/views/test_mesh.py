@@ -10,9 +10,10 @@ import pytest
 import sympy as sp
 
 from symbolic_design.exact import Value
-from symbolic_design.frames import Frame, Rows
+from symbolic_design.frames import Frame
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Frustum, HalfSpace, Primitive, Sphere
+from symbolic_design.rotations import RowsRotation
 from symbolic_design.views.mesh import Mesh, mesh
 
 #: A primitive with values for its sizes.
@@ -103,7 +104,7 @@ def test_a_frame_places_the_mesh(sized: Sized) -> None:
         first, tilt = (sp.pi * sp.Rational(rng.randint(0, 23), 12) for _ in range(2))
         rotation = sp.rot_axis3(first) * sp.rot_axis1(tilt)
         translation = [rng.randint(-5, 5) for _ in range(3)]
-        frame = Frame(translation=translation, rotation=Rows(rotation))
+        frame = Frame(translation=translation, rotation=RowsRotation(rotation))
         expected = local @ np.array(rotation, dtype=np.float64).T + np.array(translation, dtype=np.float64)
         assert mesh(part, sizes, frame=frame.matrix).vertices == pytest.approx(expected)
 
@@ -135,7 +136,7 @@ def test_a_block_cut_flat_by_a_turned_half_space_is_drawn() -> None:
     Turned, the half-space is unbounded along x and z and on one side along y, and the cube bounds what is left.
     """
     block, ground = Box("block"), HalfSpace("ground")
-    turned = Frame(rotation=Rows(sp.rot_axis1(sp.pi / 2)))
+    turned = Frame(rotation=RowsRotation(sp.rot_axis1(sp.pi / 2)))
     halved = Combination("halved", Operation.DIFFERENCE, block, ground, turned)
     kept = Combination("kept", Operation.INTERSECTION, block, ground, turned)
     sizes = {block.width: 1, block.depth: 1, block.height: 1}
@@ -174,7 +175,7 @@ def test_every_symbol_in_the_frame_needs_a_value() -> None:
     theta = sp.Symbol("theta", real=True)
     rod = Cylinder("rod")
     with pytest.raises(ValueError, match=r"to draw rod, give values for _rod\.length, theta$"):
-        mesh(rod, {rod.radius: 1}, frame=Frame(rotation=Rows(sp.rot_axis3(theta))).matrix)
+        mesh(rod, {rod.radius: 1}, frame=Frame(rotation=RowsRotation(sp.rot_axis3(theta))).matrix)
 
 
 def test_a_frame_is_4_by_4() -> None:

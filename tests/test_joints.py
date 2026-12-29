@@ -7,9 +7,10 @@ import sympy as sp
 
 from symbolic_design.assembly import Assembly
 from symbolic_design.directions import Axis, Direction, Normalized, Spherical, UnitVector
-from symbolic_design.frames import IDENTITY, Frame, Turn
+from symbolic_design.frames import IDENTITY, Frame
 from symbolic_design.joints import Joint, Prismatic, Revolute
 from symbolic_design.regions.primitives import Sphere
+from symbolic_design.rotations import TurnRotation
 from symbolic_design.substitution import substitute
 
 #: Directions in every form: the coordinate axes both ways, rational components, and ones with roots and sines.
@@ -35,7 +36,7 @@ class _Screw:
     @property
     def motion(self) -> sp.ImmutableMatrix:
         """The turn and the rise together."""
-        return Frame(translation=(0, 0, self.pitch * self.angle), rotation=Turn(Axis.Z, self.angle)).matrix
+        return Frame(translation=(0, 0, self.pitch * self.angle), rotation=TurnRotation(Axis.Z, self.angle)).matrix
 
 
 @dataclass(frozen=True, eq=False)

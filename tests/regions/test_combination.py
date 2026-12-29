@@ -11,10 +11,11 @@ from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
 from symbolic_design.exact import Value
-from symbolic_design.frames import IDENTITY, Frame, Rows
+from symbolic_design.frames import IDENTITY, Frame
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
 from symbolic_design.regions.region import Region
+from symbolic_design.rotations import RowsRotation
 from symbolic_design.substitution import substitute
 
 #: Exact rotations about z with rational entries, from Pythagorean triples, so that random frames stay rational.
@@ -44,7 +45,7 @@ def _rigid_frame(rng: random.Random) -> Frame:
     about_z = sp.Matrix([[cosine, -sign * sine, 0], [sign * sine, cosine, 0], [0, 0, 1]])
     about_x = sp.rot_axis1(sp.pi / 2 * rng.randint(0, 3))
     move = [Fraction(rng.randint(-4, 4), rng.randint(1, 2)) for _ in range(3)]
-    return Frame(translation=move, rotation=Rows(about_z * about_x))
+    return Frame(translation=move, rotation=RowsRotation(about_z * about_x))
 
 
 def _settled(condition: Boolean, substitution: dict[sp.Dummy, Value]) -> bool:

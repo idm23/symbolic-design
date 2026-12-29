@@ -10,10 +10,11 @@ import sympy as sp
 from symbolic_design.assembly import Assembly, Edge
 from symbolic_design.directions import Axis
 from symbolic_design.exact import Value
-from symbolic_design.frames import IDENTITY, Frame, Rows
+from symbolic_design.frames import IDENTITY, Frame
 from symbolic_design.joints import Prismatic, Revolute
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
 from symbolic_design.regions.region import Region
+from symbolic_design.rotations import RowsRotation
 from symbolic_design.substitution import substitute
 
 #: Exact rotations about z with rational entries, from Pythagorean triples, so that random frames stay rational.
@@ -43,7 +44,7 @@ def _rigid_frame(rng: random.Random) -> Frame:
     about_z = sp.Matrix([[cosine, -sign * sine, 0], [sign * sine, cosine, 0], [0, 0, 1]])
     about_x = sp.rot_axis1(sp.pi / 2 * rng.randint(0, 3))
     move = [Fraction(rng.randint(-6, 6), rng.randint(1, 3)) for _ in range(3)]
-    return Frame(translation=move, rotation=Rows(about_z * about_x))
+    return Frame(translation=move, rotation=RowsRotation(about_z * about_x))
 
 
 def test_an_assembly_has_coordinates_of_its_own() -> None:
@@ -71,7 +72,7 @@ def test_frames_compose_down_the_edges() -> None:
     block, ball, rod = Box("block"), Sphere("ball"), Cylinder("rod")
     frames = [
         Frame(translation=(block.width / 2, 0, block.height / 2)),
-        Frame(translation=(ball.radius, 0, 0), rotation=Rows(sp.rot_axis3(sp.pi / 2))),
+        Frame(translation=(ball.radius, 0, 0), rotation=RowsRotation(sp.rot_axis3(sp.pi / 2))),
         Frame(translation=(0, 0, rod.length / 2)),
     ]
     world.place(block, frames[0])

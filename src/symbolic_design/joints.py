@@ -26,7 +26,8 @@ from typing import Protocol
 import sympy as sp
 
 from symbolic_design.directions import Axis, Direction
-from symbolic_design.frames import Frame, Turn
+from symbolic_design.frames import Frame
+from symbolic_design.rotations import TurnRotation
 
 
 class Joint(Protocol):
@@ -68,8 +69,8 @@ class Revolute:
 
     @property
     def motion(self) -> sp.ImmutableMatrix:
-        """The frame that turns by the angle about the axis (:class:`~symbolic_design.frames.Turn`)."""
-        return Frame(rotation=Turn(self.axis, self.angle)).matrix
+        """The frame that turns by the angle about the axis (:class:`~symbolic_design.rotations.TurnRotation`)."""
+        return Frame(rotation=TurnRotation(self.axis, self.angle)).matrix
 
 
 @dataclass(frozen=True, eq=False)
