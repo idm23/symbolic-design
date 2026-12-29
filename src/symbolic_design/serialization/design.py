@@ -5,7 +5,8 @@ whatever its sizes turn out to be (:class:`Design`): its regions, the frames
 placing them, the joints moving them, and the relations among their symbols,
 such as a groove's inner radius being the mount's radius less the pin's. No
 symbol is given a value here, unless a relation gives it one; the values
-are written apart, against the design they are for.
+are written apart (:mod:`~symbolic_design.serialization.values`), against
+the design they are for.
 
 What is written is what was stated. A frame is written as its translation and
 the form its rotation was stated in, a turn about a direction or a turn onto

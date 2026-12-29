@@ -1,0 +1,88 @@
+"""Values written as JSON against their design, and read back: rational sizes, and nothing a design does not allow."""
+
+import pytest
+import sympy as sp
+
+from symbolic_design.assembly import Assembly
+from symbolic_design.exact import Value
+from symbolic_design.frames import Frame
+from symbolic_design.joints import Revolute
+from symbolic_design.regions.combination import Combination, Operation
+from symbolic_design.regions.primitives import Box, Cylinder
+from symbolic_design.serialization.design import Design, dump_design, load_design, symbols
+from symbolic_design.serialization.values import dump_values, load_values
+
+MOUNT = sp.Symbol("mount", positive=True)
+
+
+def _design() -> tuple[Design, Cylinder, Cylinder, Revolute]:
+    """A pole less a pin, turned by a joint, the pin's radius related to the mount."""
+    pole, pin = Cylinder("pole"), Cylinder("pin")
+    world = Assembly("world")
+    turn = Revolute("turn")
+    world.place(Combination("pinned", Operation.DIFFERENCE, pole, pin, Frame((MOUNT, 0, 0))), Frame(), joint=turn)
+    return Design(world, {pin.radius: MOUNT / 3}), pole, pin, turn
+
+
+def test_values_read_back_for_the_design_read_back() -> None:
+    """Values written for a design read back, against that design read back, as the same rationals; floats exactly."""
+    design, pole, _, _ = _design()
+    text = dump_values(design, {pole.radius: 0.1, pole.length: sp.Rational(3, 2), MOUNT: 2})
+    again = load_design(dump_design(design))
+    keyed = symbols(again)
+    assert load_values(text, again) == {
+        keyed["pole.radius"]: sp.Rational(1, 10),
+        keyed["pole.length"]: sp.Rational(3, 2),
+        keyed["mount"]: 2,
+    }
+    assert '"pole.radius": "1/10"' in text
+
+
+def test_values_are_for_one_design() -> None:
+    """Values read against another design, even one alike but for a name, are refused."""
+    design, pole, _, _ = _design()
+    text = dump_values(design, {pole.radius: 1})
+    other, _, _, _ = _design()
+    assert load_values(text, other)
+    renamed = load_design(dump_design(design).replace('"name": "pole"', '"name": "rod"'))
+    with pytest.raises(ValueError, match="these values are for another design"):
+        load_values(text, renamed)
+
+
+@pytest.mark.parametrize(
+    ("which", "value", "message"),
+    [
+        ("stranger", 1, "is not a symbol of the design"),
+        ("turn", 1, "is a joint's variable: a pose gives it values"),
+        ("pin", 1, "is related to others in the design"),
+        ("pole", sp.sqrt(2), "is sqrt\\(2\\), which is not rational: relate it in the design instead"),
+        ("pole", sp.Symbol("free", real=True), "which is not rational"),
+        ("pole", 0, "is positive, so it cannot be 0"),
+    ],
+    ids=["stranger", "pose", "related", "root", "symbol", "zero"],
+)
+def test_what_is_not_a_size_is_refused(which: str, value: Value, message: str) -> None:
+    """Only symbols of the design, not joints' variables nor related ones; only rationals, positive where need be."""
+    design, pole, pin, turn = _design()
+    symbol = {"stranger": sp.Dummy("stranger"), "turn": turn.angle, "pin": pin.radius, "pole": pole.radius}[which]
+    with pytest.raises(ValueError, match=message):
+        dump_values(design, {symbol: value})
+
+
+def test_what_values_cannot_be_is_refused_on_reading_too() -> None:
+    """A value edited into a file is checked as one being written is."""
+    design, pole, _, _ = _design()
+    text = dump_values(design, {pole.radius: 1})
+    with pytest.raises(ValueError, match="is positive, so it cannot be -1"):
+        load_values(text.replace('"pole.radius": "1"', '"pole.radius": "-1"'), design)
+    with pytest.raises(ValueError, match=r"no symbol of the design is 'pole\.width'"):
+        load_values(text.replace('"pole.radius"', '"pole.width"'), design)
+    with pytest.raises(ValueError, match="not a rational number"):
+        load_values(text.replace('"pole.radius": "1"', '"pole.radius": "1.5"'), design)
+
+
+def test_a_design_with_no_values_has_an_empty_file_of_them() -> None:
+    """Every symbol may be left without a value."""
+    block = Box("block")
+    design = Design(block)
+    assert load_values(dump_values(design, {}), design) == {}
