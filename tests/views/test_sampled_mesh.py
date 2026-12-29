@@ -13,7 +13,7 @@ from sympy.logic.boolalg import Boolean
 from symbolic_design.exact import Value
 from symbolic_design.frames import Frame
 from symbolic_design.regions.combination import Combination, Operation
-from symbolic_design.regions.primitives import Box, Cylinder, Sphere
+from symbolic_design.regions.primitives import Box, Cylinder, Empty, Sphere
 from symbolic_design.views.mesh import Mesh, mesh
 
 #: A combination with values for its sizes.
@@ -122,6 +122,19 @@ def test_an_empty_combination_has_an_empty_mesh() -> None:
     surface = mesh(apart, sizes)
     assert surface.vertices.shape == (0, 3)
     assert surface.triangles.shape == (0, 3)
+
+
+def test_a_union_started_from_nothing_is_what_was_added() -> None:
+    """The empty region adds nothing, wherever the regions added to it are placed; alone it is drawn as nothing."""
+    block = Box("block")
+    sizes = {block.width: 2, block.depth: 2, block.height: 2}
+    started = Combination("started", Operation.UNION, Empty("nothing"), block, Frame(translation=(5, 0, 0)))
+    surface = mesh(started, sizes, segments=16)
+    assert surface.vertices.min(axis=0) == pytest.approx([4, -1, -1], abs=0.2)
+    assert surface.vertices.max(axis=0) == pytest.approx([6, 1, 1], abs=0.2)
+    assert mesh(Empty("nothing"), {}).vertices.shape == (0, 3)
+    hollow = Combination("hollow", Operation.DIFFERENCE, Empty("nothing"), block)
+    assert mesh(hollow, sizes).triangles.shape == (0, 3)
 
 
 def test_every_size_of_a_combination_needs_a_value() -> None:

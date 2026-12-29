@@ -3,7 +3,7 @@
 import pytest
 import sympy as sp
 
-from symbolic_design.regions.primitives import Box, Cylinder, Frustum, HalfSpace, Sphere
+from symbolic_design.regions.primitives import Box, Cylinder, Empty, Frustum, HalfSpace, Sphere
 
 
 def test_dimensions_are_positive_symbols_of_their_own() -> None:
@@ -39,3 +39,11 @@ def test_a_frustum_has_a_radius_at_each_end_and_a_half_space_no_dimensions() -> 
     assert [str(dimension) for dimension in dimensions] == names
     assert all(dimension.is_positive for dimension in dimensions)
     assert set(vars(HalfSpace("ground"))) == {"name", "x", "y", "z"}
+
+
+def test_the_empty_region_has_no_dimensions_and_holds_no_point() -> None:
+    """Only its coordinates, and both its conditions are never."""
+    nothing = Empty("nothing")
+    assert set(vars(nothing)) == {"name", "x", "y", "z"}
+    assert nothing.closed_inside == sp.false
+    assert nothing.open_inside == sp.false

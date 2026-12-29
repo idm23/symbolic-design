@@ -1,4 +1,4 @@
-"""Primitive regions: boxes, spheres, cylinders, frustums and half-spaces, each with coordinates of its own.
+"""Primitive regions, each with coordinates of its own: boxes, spheres, cylinders, frustums, half-spaces, nothing.
 
 A primitive is never given its sizes. It makes a symbol for each, a SymPy
 ``Dummy`` that is positive and equal only to itself, so every primitive is
@@ -6,7 +6,7 @@ a genuine box, sphere, cylinder or frustum whatever its sizes turn out to
 be, and no two primitives share a dimension by accident. Sizes are given
 later, by substituting values or relations for these symbols
 (:func:`~symbolic_design.substitution.substitute`). A half-space has no
-sizes at all.
+sizes at all, and neither has the empty region.
 
 A primitive likewise makes its own coordinates ``x``, ``y`` and ``z``,
 real ``Dummy`` symbols, and says what it is by the condition on them of being
@@ -20,7 +20,8 @@ Every primitive is laid about the origin of its own coordinates: a box spans
 ``-width / 2`` to ``width / 2`` along x, and likewise its depth along y and
 its height along z; a sphere is centred on the origin; a cylinder or a
 frustum runs along the z axis from ``-length / 2`` to ``length / 2``; a
-half-space is everything on or below the plane ``z = 0``. Where a primitive
+half-space is everything on or below the plane ``z = 0``; the empty region is
+nowhere, and is where a union of many regions starts. Where a primitive
 sits among other regions is not the primitive's business.
 
 A primitive is closed: the points on its boundary are in it. Being inside is
@@ -182,8 +183,37 @@ class HalfSpace:
         return sp.Lt(self.z, 0)
 
 
+@dataclass(frozen=True, eq=False)
+class Empty:
+    """No point at all: what a union of regions, each placed by a frame, starts from.
+
+    A combination places only its second region, so a union of many regions,
+    each placed by its own frame, is built up one at a time on the empty region,
+    whose coordinates become the union's.
+    """
+
+    name: str
+    x: sp.Dummy = field(init=False)
+    y: sp.Dummy = field(init=False)
+    z: sp.Dummy = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Make the empty region's coordinates, which no point satisfies."""
+        _make(self)
+
+    @property
+    def closed_inside(self) -> Boolean:
+        """Never."""
+        return sp.false
+
+    @property
+    def open_inside(self) -> Boolean:
+        """Never."""
+        return sp.false
+
+
 #: Any of the primitives.
-Primitive: TypeAlias = Box | Sphere | Cylinder | Frustum | HalfSpace
+Primitive: TypeAlias = Box | Sphere | Cylinder | Frustum | HalfSpace | Empty
 
 
 def _centred(coordinate: sp.Expr, size: sp.Expr) -> Boolean:
