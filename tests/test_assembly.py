@@ -21,7 +21,7 @@ from symbolic_design.substitution import substitute
 _TURNS = [(Fraction(3, 5), Fraction(4, 5)), (Fraction(5, 13), Fraction(12, 13)), (Fraction(8, 17), Fraction(15, 17))]
 
 
-def _at(region: Region | Assembly, point: Sequence[Value]) -> dict[sp.Dummy, Value]:
+def _at(region: Region | Assembly, point: Sequence[Value]) -> dict[sp.Symbol, Value]:
     """The substitution putting ``point`` for the coordinates of ``region``."""
     first, second, third = point
     return {region.x: first, region.y: second, region.z: third}
@@ -48,9 +48,11 @@ def _rigid_frame(rng: random.Random) -> Frame:
 
 
 def test_an_assembly_has_coordinates_of_its_own() -> None:
-    """Real Dummies labelled with the assembly's name."""
+    """Real symbols named by the assembly's name and id."""
     world = Assembly("world")
-    assert [str(coordinate) for coordinate in (world.x, world.y, world.z)] == ["_world.x", "_world.y", "_world.z"]
+    assert [str(coordinate) for coordinate in (world.x, world.y, world.z)] == [
+        f"world.{axis}#{world.id}" for axis in "xyz"
+    ]
     assert all(coordinate.is_real for coordinate in (world.x, world.y, world.z))
 
 
@@ -95,7 +97,7 @@ def test_being_inside_in_the_assembly_agrees_with_being_inside_in_the_region() -
         world.place(block, _rigid_frame(rng))
         world.place(ball, _rigid_frame(rng), on=block)
         world.place(rod, _rigid_frame(rng), on=ball)
-        sizes: dict[sp.Dummy, Value] = {rod.radius: Fraction(rng.randint(1, 6), 2), rod.length: rng.randint(1, 8)}
+        sizes: dict[sp.Symbol, Value] = {rod.radius: Fraction(rng.randint(1, 6), 2), rod.length: rng.randint(1, 8)}
         frame = world.frame(rod)
         for _ in range(10):
             local = [Fraction(rng.randint(-8, 8), 2) for _ in range(3)]

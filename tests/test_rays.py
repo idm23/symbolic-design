@@ -129,7 +129,7 @@ def test_a_ray_meets_a_frustum_at_the_radius_of_its_height() -> None:
 def test_a_missing_value_is_named() -> None:
     """A ray cannot be cast at a region of unknown size."""
     ball = Sphere("ball")
-    with pytest.raises(ValueError, match=r"to cast rays at ball, give values for _ball\.radius"):
+    with pytest.raises(ValueError, match=r"to cast rays at ball, give values for ball\.radius#[0-9a-f]{12}"):
         cast(_alone(ball), {}, [0, 0, 5], [[0, 0, -1]])
 
 

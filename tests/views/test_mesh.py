@@ -17,28 +17,28 @@ from symbolic_design.rotations import RowsRotation
 from symbolic_design.views.mesh import Mesh, mesh
 
 #: A primitive with values for its sizes.
-Sized = Callable[[], tuple[Primitive, dict[sp.Dummy, Value]]]
+Sized = Callable[[], tuple[Primitive, dict[sp.Symbol, Value]]]
 
 
-def _box() -> tuple[Primitive, dict[sp.Dummy, Value]]:
+def _box() -> tuple[Primitive, dict[sp.Symbol, Value]]:
     """A box two by three by a half."""
     box = Box("block")
     return box, {box.width: 2, box.depth: 3, box.height: 0.5}
 
 
-def _sphere() -> tuple[Primitive, dict[sp.Dummy, Value]]:
+def _sphere() -> tuple[Primitive, dict[sp.Symbol, Value]]:
     """A sphere of radius one and a half."""
     sphere = Sphere("ball")
     return sphere, {sphere.radius: 1.5}
 
 
-def _cylinder() -> tuple[Primitive, dict[sp.Dummy, Value]]:
+def _cylinder() -> tuple[Primitive, dict[sp.Symbol, Value]]:
     """A cylinder of radius a half and length four."""
     cylinder = Cylinder("rod")
     return cylinder, {cylinder.radius: 0.5, cylinder.length: 4}
 
 
-def _frustum() -> tuple[Primitive, dict[sp.Dummy, Value]]:
+def _frustum() -> tuple[Primitive, dict[sp.Symbol, Value]]:
     """A frustum narrowing from radius one to a quarter over length two."""
     frustum = Frustum("taper")
     return frustum, {frustum.bottom_radius: 1, frustum.top_radius: 0.25, frustum.length: 2}
@@ -166,7 +166,7 @@ def test_sizes_can_be_given_by_relations() -> None:
 def test_every_size_needs_a_value() -> None:
     """Sizes left without values are named."""
     rod = Cylinder("rod")
-    with pytest.raises(ValueError, match=r"to draw rod, give values for _rod\.length$"):
+    with pytest.raises(ValueError, match=r"to draw rod, give values for rod\.length#[0-9a-f]{12}$"):
         mesh(rod, {rod.radius: 1})
 
 
@@ -174,7 +174,7 @@ def test_every_symbol_in_the_frame_needs_a_value() -> None:
     """Symbols left in the frame are named with the sizes left."""
     theta = sp.Symbol("theta", real=True)
     rod = Cylinder("rod")
-    with pytest.raises(ValueError, match=r"to draw rod, give values for _rod\.length, theta$"):
+    with pytest.raises(ValueError, match=r"to draw rod, give values for rod\.length#[0-9a-f]{12}, theta$"):
         mesh(rod, {rod.radius: 1}, frame=Frame(rotation=RowsRotation(sp.rot_axis3(theta))).matrix)
 
 

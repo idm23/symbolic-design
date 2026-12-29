@@ -46,6 +46,7 @@ import sympy as sp
 from sympy.logic.boolalg import Boolean, to_nnf
 
 from symbolic_design.frames import IDENTITY, Frame, into_frame
+from symbolic_design.ids import check_id, new_id, owned
 from symbolic_design.regions.region import Region
 from symbolic_design.substitution import substitute
 
@@ -74,9 +75,10 @@ class Combination:
     first: Region
     second: Region
     frame: Frame = IDENTITY
-    x: sp.Dummy = field(init=False)
-    y: sp.Dummy = field(init=False)
-    z: sp.Dummy = field(init=False)
+    id: str = field(default_factory=new_id)
+    x: sp.Symbol = field(init=False)
+    y: sp.Symbol = field(init=False)
+    z: sp.Symbol = field(init=False)
 
     def __post_init__(self) -> None:
         """Make the combination's coordinates, and check its operation.
@@ -84,7 +86,7 @@ class Combination:
         Raises
         ------
         ValueError
-            When the combination has no name to label its coordinates with.
+            When the combination has no name to label its coordinates with, or its id is not an id.
         TypeError
             When the operation is not an :class:`Operation`.
         """
@@ -92,8 +94,9 @@ class Combination:
             raise ValueError("a combination needs a name to label its coordinates")
         if not isinstance(self.operation, Operation):
             raise TypeError(f"regions are combined by an Operation, not {self.operation!r}")
+        check_id(self.id)
         for coordinate in ("x", "y", "z"):
-            object.__setattr__(self, coordinate, sp.Dummy(f"{self.name}.{coordinate}", real=True))
+            object.__setattr__(self, coordinate, owned(self.name, self.id, coordinate, positive=False))
 
     @property
     def closed_inside(self) -> Boolean:

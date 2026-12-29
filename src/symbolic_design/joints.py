@@ -11,7 +11,7 @@ with no joint is welded to its parent.
 
 Two joints come with the package: a turn about an axis (:class:`Revolute`)
 and a slide along one (:class:`Prismatic`), each by one variable it makes, a
-real ``Dummy``, as a primitive makes its dimensions. The axis is any
+real symbol of its own (:mod:`~symbolic_design.ids`), as a primitive makes its dimensions. The axis is any
 :class:`~symbolic_design.directions.Direction`, in the coordinates the placing
 frame sets up, the region's own coordinates at rest, and it runs through their
 origin: a joint turns its region about the region's own origin, where the
@@ -27,6 +27,7 @@ import sympy as sp
 
 from symbolic_design.directions import Axis, Direction
 from symbolic_design.frames import Frame
+from symbolic_design.ids import check_id, new_id, owned
 from symbolic_design.rotations import TurnRotation
 
 
@@ -54,7 +55,8 @@ class Revolute:
 
     name: str
     axis: Direction = Axis.Z
-    angle: sp.Dummy = field(init=False)
+    id: str = field(default_factory=new_id)
+    angle: sp.Symbol = field(init=False)
 
     def __post_init__(self) -> None:
         """Make the joint's angle.
@@ -62,10 +64,11 @@ class Revolute:
         Raises
         ------
         ValueError
-            When the joint has no name.
+            When the joint has no name, or its id is not an id.
         """
         _named(self.name)
-        object.__setattr__(self, "angle", sp.Dummy(f"{self.name}.angle", real=True))
+        check_id(self.id)
+        object.__setattr__(self, "angle", owned(self.name, self.id, "angle", positive=False))
 
     @property
     def motion(self) -> sp.ImmutableMatrix:
@@ -79,7 +82,8 @@ class Prismatic:
 
     name: str
     axis: Direction = Axis.Z
-    displacement: sp.Dummy = field(init=False)
+    id: str = field(default_factory=new_id)
+    displacement: sp.Symbol = field(init=False)
 
     def __post_init__(self) -> None:
         """Make the joint's displacement.
@@ -87,10 +91,11 @@ class Prismatic:
         Raises
         ------
         ValueError
-            When the joint has no name.
+            When the joint has no name, or its id is not an id.
         """
         _named(self.name)
-        object.__setattr__(self, "displacement", sp.Dummy(f"{self.name}.displacement", real=True))
+        check_id(self.id)
+        object.__setattr__(self, "displacement", owned(self.name, self.id, "displacement", positive=False))
 
     @property
     def motion(self) -> sp.ImmutableMatrix:

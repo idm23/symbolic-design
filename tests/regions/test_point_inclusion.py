@@ -14,10 +14,10 @@ from symbolic_design.substitution import substitute
 
 #: A primitive with random exact sizes, and an independent reckoning of how far a point is inside it at those sizes:
 #: margins that are all at least zero inside, and all above zero in the interior.
-Drawn = tuple[Primitive, dict[sp.Dummy, Value], Callable[[Fraction, Fraction, Fraction], tuple[Fraction, ...]]]
+Drawn = tuple[Primitive, dict[sp.Symbol, Value], Callable[[Fraction, Fraction, Fraction], tuple[Fraction, ...]]]
 
 
-def _at(region: Region, x: Value, y: Value, z: Value) -> dict[sp.Dummy, Value]:
+def _at(region: Region, x: Value, y: Value, z: Value) -> dict[sp.Symbol, Value]:
     """The substitution putting the point ``(x, y, z)`` for ``region``'s coordinates."""
     return {region.x: x, region.y: y, region.z: z}
 
@@ -99,11 +99,11 @@ def _half_space(_: random.Random) -> Drawn:
 
 
 def test_coordinates_are_real_symbols_of_the_part_s_own() -> None:
-    """Each part's coordinates are real Dummies labelled with its name, apart from every other part's."""
+    """Each part's coordinates are real symbols named by its name and id, apart from every other part's."""
     first, second = Sphere("ball"), Sphere("ball")
     coordinates = [first.x, first.y, first.z]
-    assert [str(coordinate) for coordinate in coordinates] == ["_ball.x", "_ball.y", "_ball.z"]
-    assert all(isinstance(coordinate, sp.Dummy) and coordinate.is_real for coordinate in coordinates)
+    assert [str(coordinate) for coordinate in coordinates] == [f"ball.{axis}#{first.id}" for axis in "xyz"]
+    assert all(coordinate.is_real for coordinate in coordinates)
     assert not {first.x, first.y, first.z} & {second.x, second.y, second.z}
 
 

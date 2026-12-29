@@ -31,17 +31,17 @@ class Region(Protocol):
         ...
 
     @property
-    def x(self) -> sp.Dummy:
+    def x(self) -> sp.Symbol:
         """The region's own first coordinate."""
         ...
 
     @property
-    def y(self) -> sp.Dummy:
+    def y(self) -> sp.Symbol:
         """The region's own second coordinate."""
         ...
 
     @property
-    def z(self) -> sp.Dummy:
+    def z(self) -> sp.Symbol:
         """The region's own third coordinate."""
         ...
 

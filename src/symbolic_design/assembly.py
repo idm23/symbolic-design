@@ -25,6 +25,7 @@ import sympy as sp
 from sympy.logic.boolalg import Boolean
 
 from symbolic_design.frames import Frame, as_frame, into_frame
+from symbolic_design.ids import check_id, new_id, owned
 from symbolic_design.joints import Joint
 from symbolic_design.regions.region import Region
 from symbolic_design.substitution import substitute
@@ -52,9 +53,10 @@ class Assembly:
     """Regions placed by frames, and moved by joints, each in the assembly's coordinates or a region's placed before."""
 
     name: str
-    x: sp.Dummy = field(init=False)
-    y: sp.Dummy = field(init=False)
-    z: sp.Dummy = field(init=False)
+    id: str = field(default_factory=new_id)
+    x: sp.Symbol = field(init=False)
+    y: sp.Symbol = field(init=False)
+    z: sp.Symbol = field(init=False)
     _edges: dict[Region, Edge] = field(init=False, default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
@@ -63,12 +65,13 @@ class Assembly:
         Raises
         ------
         ValueError
-            When the assembly has no name to label its coordinates with.
+            When the assembly has no name to label its coordinates with, or its id is not an id.
         """
         if not self.name:
             raise ValueError("an assembly needs a name to label its coordinates")
+        check_id(self.id)
         for coordinate in ("x", "y", "z"):
-            object.__setattr__(self, coordinate, sp.Dummy(f"{self.name}.{coordinate}", real=True))
+            object.__setattr__(self, coordinate, owned(self.name, self.id, coordinate, positive=False))
 
     @property
     def edges(self) -> tuple[Edge, ...]:
