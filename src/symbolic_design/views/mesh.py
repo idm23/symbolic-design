@@ -39,7 +39,7 @@ from sympy.logic.boolalg import Boolean, BooleanFalse, BooleanTrue
 from symbolic_design.exact import Value
 from symbolic_design.frames import IDENTITY
 from symbolic_design.regions.combination import Combination, Operation
-from symbolic_design.regions.primitives import Box, Cylinder, Frustum, HalfSpace, Primitive, Sphere
+from symbolic_design.regions.primitives import Box, Cylinder, Empty, Frustum, HalfSpace, Primitive, Sphere
 from symbolic_design.regions.region import Region
 from symbolic_design.substitution import Replaced, substitute
 
@@ -115,6 +115,8 @@ def mesh(
             local = _frustum(bottom, top, length, segments)
         case HalfSpace():
             raise ValueError(f"{part.name} is unbounded, so has no mesh: cut it from a region or keep what they share")
+        case Empty():
+            return Mesh(np.zeros((0, 3)), np.zeros((0, 3), dtype=np.intp))
         case Combination():
             _, placement = _numbers(part, [], frame, substitution)
             local = _sampled(part, substitution, segments)
@@ -234,11 +236,11 @@ def _sampled(part: Combination, substitution: Mapping[Replaced, Value], segments
     if left:
         raise ValueError(f"to draw {part.name}, give values for {', '.join(left)}")
     low, high = _extent(part, substitution)
-    if not (np.all(np.isfinite(low)) and np.all(np.isfinite(high))):
-        raise ValueError(f"{part.name} is unbounded, so has no mesh: cut it from a region or keep what they share")
     nothing = Mesh(np.zeros((0, 3), dtype=np.float64), np.zeros((0, 3), dtype=np.intp))
     if np.any(high <= low):
         return nothing
+    if not (np.all(np.isfinite(low)) and np.all(np.isfinite(high))):
+        raise ValueError(f"{part.name} is unbounded, so has no mesh: cut it from a region or keep what they share")
     step = float(np.max(high - low)) / segments
     # Start three quarters of a step out, so the grid's outer layer is outside, and faces rarely fall on grid points.
     axes = [np.arange(low[axis] - 0.75 * step, high[axis] + 1.25 * step, step) for axis in range(3)]
@@ -289,6 +291,7 @@ def _extent(part: Region, substitution: Mapping[Replaced, Value]) -> tuple[NDArr
     """The least and greatest corners of a box, in ``part``'s coordinates, that holds all of it.
 
     Where the part is unbounded, so is the box: its corners are infinite along each axis the part runs on forever.
+    The empty region's box holds nothing: its least corner is infinite, and its greatest minus infinite.
 
     Raises
     ------
@@ -314,6 +317,8 @@ def _extent(part: Region, substitution: Mapping[Replaced, Value]) -> tuple[NDArr
             return -half, half
         case HalfSpace():
             return np.full(3, -np.inf), np.array([np.inf, np.inf, 0.0])
+        case Empty():
+            return np.full(3, np.inf), np.full(3, -np.inf)
         case Combination():
             first_low, first_high = _extent(part.first, substitution)
             second_low, second_high = _extent(part.second, substitution)
@@ -337,8 +342,11 @@ def _placed(low: NDArray, high: NDArray, frame: NDArray) -> tuple[NDArray, NDArr
 
     Each placed coordinate is the frame's translation plus a sum of the box's coordinates times the rotation's
     entries, and each term is least and greatest at one end or the other of its coordinate's span. A term whose entry
-    is zero is zero, even along an axis the box is infinite on.
+    is zero is zero, even along an axis the box is infinite on. A box holding nothing, its least corner beyond its
+    greatest, holds nothing wherever it is placed.
     """
+    if np.any(high < low):
+        return low, high
     rotation, translation = frame[:3, :3], frame[:3, 3]
     with np.errstate(invalid="ignore"):
         ends = np.stack([rotation * low, rotation * high])

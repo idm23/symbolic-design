@@ -11,10 +11,10 @@ from symbolic_design.frames import Frame
 from symbolic_design.joints import Revolute
 from symbolic_design.rays import cast
 from symbolic_design.regions.combination import Combination, Operation
-from symbolic_design.regions.primitives import Box, Frustum, HalfSpace, Sphere
+from symbolic_design.regions.primitives import Box, Empty, Frustum, HalfSpace, Sphere
 
 
-def _alone(region: Box | Sphere | Frustum | Combination | HalfSpace) -> Assembly:
+def _alone(region: Box | Sphere | Frustum | Combination | HalfSpace | Empty) -> Assembly:
     """An assembly holding only ``region``, where it stands."""
     world = Assembly("world")
     world.place(region, Frame())
@@ -100,6 +100,16 @@ def test_an_unbounded_region_is_met_or_missed() -> None:
     hits = cast(_alone(HalfSpace("ground")), {}, [[0, 0, 2], [0, 0, 2], [0, 0, -1]], [[0, 0, -1], [0, 0, 1], [1, 0, 0]])
     assert hits.distance == pytest.approx([2, np.inf, 0])
     assert hits.normal == pytest.approx(np.array([[0, 0, 1], [0, 0, 0], [-1, 0, 0]]))
+
+
+def test_the_empty_region_is_never_met() -> None:
+    """Alone it is missed; started from, the union is met where what was added to it is."""
+    assert cast(_alone(Empty("nothing")), {}, [[0, 0, 5]], [[0, 0, -1]]).part.tolist() == [-1]
+    block = Box("block")
+    started = Combination("started", Operation.UNION, Empty("nothing"), block, Frame(translation=(5, 0, 0)))
+    hits = cast(_alone(started), {block.width: 2, block.depth: 2, block.height: 2}, [[-10, 0, 0]], [[1, 0, 0]])
+    assert hits.distance == pytest.approx([14])
+    assert hits.part.tolist() == [0]
 
 
 def test_a_ray_meets_a_frustum_at_the_radius_of_its_height() -> None:
