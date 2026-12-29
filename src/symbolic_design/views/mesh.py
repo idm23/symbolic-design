@@ -37,9 +37,10 @@ from skimage.measure import marching_cubes
 from sympy.logic.boolalg import Boolean, BooleanFalse, BooleanTrue
 
 from symbolic_design.exact import Value
+from symbolic_design.frames import IDENTITY
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Frustum, HalfSpace, Primitive, Sphere
-from symbolic_design.regions.region import IDENTITY, Region
+from symbolic_design.regions.region import Region
 from symbolic_design.substitution import Replaced, substitute
 
 #: For each face of the unit cube, a corner and two edges whose cross product points out of the cube.
@@ -70,13 +71,14 @@ def mesh(
     part: Primitive | Combination,
     substitution: Mapping[Replaced, Value],
     segments: int = 64,
-    frame: sp.ImmutableMatrix = IDENTITY,
+    frame: sp.ImmutableMatrix = IDENTITY.matrix,
 ) -> Mesh:
     """A mesh of ``part`` placed by ``frame``, its sizes and the frame given values by ``substitution``.
 
     A point ``p`` of the part is drawn at ``frame * (p, 1)``; the frame is
-    best made by :func:`~symbolic_design.regions.region.build_frame`, and may
-    use any part's dimensions, ``part``'s own included. Curved surfaces are
+    the matrix of a :class:`~symbolic_design.frames.Frame`, or one an
+    assembly composes (:meth:`~symbolic_design.assembly.Assembly.frame`), and
+    may use any part's dimensions, ``part``'s own included. Curved surfaces are
     cut into ``segments`` around each circle, and a combination is sampled
     ``segments`` across its longest side.
 
@@ -315,7 +317,7 @@ def _extent(part: Region, substitution: Mapping[Replaced, Value]) -> tuple[NDArr
         case Combination():
             first_low, first_high = _extent(part.first, substitution)
             second_low, second_high = _extent(part.second, substitution)
-            frame = np.array(substitute(part.frame, substitution), dtype=np.float64)
+            frame = np.array(substitute(part.frame.matrix, substitution), dtype=np.float64)
             placed_low, placed_high = _placed(second_low, second_high, frame)
             match part.operation:
                 case Operation.UNION:

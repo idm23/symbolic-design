@@ -7,17 +7,17 @@ import pytest
 import sympy as sp
 
 from symbolic_design.assembly import Assembly
+from symbolic_design.frames import Frame
 from symbolic_design.joints import Revolute
 from symbolic_design.rays import cast
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Frustum, HalfSpace, Sphere
-from symbolic_design.regions.region import build_frame
 
 
 def _alone(region: Box | Sphere | Frustum | Combination | HalfSpace) -> Assembly:
     """An assembly holding only ``region``, where it stands."""
     world = Assembly("world")
-    world.place(region, build_frame())
+    world.place(region, Frame())
     return world
 
 
@@ -43,7 +43,7 @@ def test_distances_to_balls_agree_with_the_formula_at_random() -> None:
         centre = np.array([generator.uniform(-3, 3) for _ in range(3)])
         radius = generator.uniform(0.5, 2)
         world = Assembly("world")
-        world.place(ball, build_frame(translation=[float(value) for value in centre]))
+        world.place(ball, Frame(translation=[float(value) for value in centre]))
         origins = np.array([[generator.uniform(-10, 10) for _ in range(3)] for _ in range(50)])
         origins = origins[np.linalg.norm(origins - centre, axis=1) > radius]
         aims = centre + np.array([[generator.gauss(0, radius) for _ in range(3)] for _ in range(len(origins))])
@@ -66,7 +66,7 @@ def test_a_flush_cut_shows_no_sheet() -> None:
     is really there is met.
     """
     block, slot = Box("block"), Box("slot")
-    cut = Combination("cut", Operation.DIFFERENCE, block, slot, build_frame(translation=(block.width / 2, 0, 0)))
+    cut = Combination("cut", Operation.DIFFERENCE, block, slot, Frame(translation=(block.width / 2, 0, 0)))
     sizes = {block.width: 2, block.depth: 2, block.height: 2, slot.width: 2, slot.depth: 2, slot.height: 2}
     hits = cast(_alone(cut), sizes, [[0.5, 5, 0], [-0.5, 5, 0]], [[0, -1, 0], [0, -1, 0]])
     assert hits.distance == pytest.approx([np.inf, 4])
@@ -76,7 +76,7 @@ def test_a_flush_cut_shows_no_sheet() -> None:
 def test_a_ray_along_the_face_two_parts_share_meets_their_top() -> None:
     """Two cubes of side 2 face to face along x = 1: a ray down that face is in their union from the top on."""
     left, right = Box("left"), Box("right")
-    row = Combination("row", Operation.UNION, left, right, build_frame(translation=(left.width, 0, 0)))
+    row = Combination("row", Operation.UNION, left, right, Frame(translation=(left.width, 0, 0)))
     sizes = {left.width: 2, left.depth: 2, left.height: 2, right.width: 2, right.depth: 2, right.height: 2}
     hits = cast(_alone(row), sizes, [1, 0, 5], [[0, 0, -1]])
     assert hits.distance == pytest.approx([4])
@@ -87,8 +87,8 @@ def test_the_nearer_part_is_met() -> None:
     """A ball behind a block, seen through it: the block is met; past its side, the ball."""
     block, ball = Box("block"), Sphere("ball")
     world = Assembly("world")
-    world.place(block, build_frame())
-    world.place(ball, build_frame(translation=(0, 0, -5)))
+    world.place(block, Frame())
+    world.place(ball, Frame(translation=(0, 0, -5)))
     sizes = {block.width: 2, block.depth: 2, block.height: 2, ball.radius: 3}
     hits = cast(world, sizes, [[0, 0, 5], [2, 0, 5]], [[0, 0, -1], [0, 0, -1]])
     assert hits.part.tolist() == [0, 1]
@@ -130,8 +130,8 @@ def test_a_joint_moves_what_rays_meet() -> None:
     """
     hub, ball, turn = Box("hub"), Sphere("ball"), Revolute("turn")
     world = Assembly("world")
-    world.place(hub, build_frame(), joint=turn)
-    world.place(ball, build_frame(translation=(3, 0, 0)), on=hub)
+    world.place(hub, Frame(), joint=turn)
+    world.place(ball, Frame(translation=(3, 0, 0)), on=hub)
     sizes = {hub.width: 0.5, hub.depth: 0.5, hub.height: 0.5, ball.radius: 1}
     origins, directions = [[3, 10, 0], [0, 10, 0]], [[0, -1, 0], [0, -1, 0]]
     unturned = cast(world, {**sizes, turn.angle: 0}, origins, directions)

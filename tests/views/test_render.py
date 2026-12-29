@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from symbolic_design.assembly import Assembly
+from symbolic_design.frames import Frame
 from symbolic_design.regions.primitives import HalfSpace, Sphere
-from symbolic_design.regions.region import build_frame
 from symbolic_design.views.render import BACKGROUND, render
 
 
@@ -15,7 +15,7 @@ def test_a_ball_fills_the_middle_and_spans_its_angle() -> None:
     """A unit ball seen from 10 away: coloured at the centre, background at the corners, and as wide as it subtends."""
     ball = Sphere("ball")
     world = Assembly("world")
-    world.place(ball, build_frame())
+    world.place(ball, Frame())
     field_of_view = 0.5
     picture = render(
         world, {ball.radius: 1}, eye=(0, -10, 0), target=(0, 0, 0), field_of_view=field_of_view, width=81, height=81
@@ -32,7 +32,7 @@ def test_a_ball_fills_the_middle_and_spans_its_angle() -> None:
 def test_an_unbounded_ground_runs_to_the_horizon() -> None:
     """Everything below z = 0, seen level from above it: drawn below the middle of the picture, not above."""
     world = Assembly("world")
-    world.place(HalfSpace("ground"), build_frame())
+    world.place(HalfSpace("ground"), Frame())
     picture = render(world, {}, eye=(0, 0, 1), target=(0, 10, 1), width=40, height=30)
     assert all(tuple(pixel) == BACKGROUND for pixel in picture[:14].reshape(-1, 3))
     assert all(tuple(pixel) != BACKGROUND for pixel in picture[16:].reshape(-1, 3))
@@ -51,6 +51,6 @@ def test_a_camera_must_look_somewhere(
 ) -> None:
     """The eye away from the target, up across the line of sight, and a field of view that is an angle."""
     world = Assembly("world")
-    world.place(HalfSpace("ground"), build_frame())
+    world.place(HalfSpace("ground"), Frame())
     with pytest.raises(ValueError, match=message):
         render(world, {}, eye=eye, target=target, field_of_view=field_of_view)

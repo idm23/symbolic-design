@@ -11,9 +11,10 @@ from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
 from symbolic_design.exact import Value
+from symbolic_design.frames import IDENTITY, Frame, Rows
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
-from symbolic_design.regions.region import IDENTITY, Region, build_frame
+from symbolic_design.regions.region import Region
 from symbolic_design.substitution import substitute
 
 #: Exact rotations about z with rational entries, from Pythagorean triples, so that random frames stay rational.
@@ -36,14 +37,14 @@ def _carried(frame: sp.ImmutableMatrix, point: Sequence[Value]) -> list[sp.Expr]
     return [x, y, z]
 
 
-def _rigid_frame(rng: random.Random) -> sp.ImmutableMatrix:
+def _rigid_frame(rng: random.Random) -> Frame:
     """A random exact rigid frame with rational entries: a turn about z, a quarter turns about x, and a short move."""
     cosine, sine = rng.choice(_TURNS)
     sign = rng.choice((1, -1))
     about_z = sp.Matrix([[cosine, -sign * sine, 0], [sign * sine, cosine, 0], [0, 0, 1]])
     about_x = sp.rot_axis1(sp.pi / 2 * rng.randint(0, 3))
     move = [Fraction(rng.randint(-4, 4), rng.randint(1, 2)) for _ in range(3)]
-    return build_frame(translation=move, rotation=about_z * about_x)
+    return Frame(translation=move, rotation=Rows(about_z * about_x))
 
 
 def _settled(condition: Boolean, substitution: dict[sp.Dummy, Value]) -> bool:
@@ -66,7 +67,7 @@ def test_a_combination_has_coordinates_of_its_own() -> None:
 def test_its_conditions_are_in_its_coordinates_and_the_regions_dimensions() -> None:
     """The regions' coordinates are gone; the frame's symbols, here the block's width, stay."""
     block, ball = Box("block"), Sphere("ball")
-    cut = Combination("cut", Operation.DIFFERENCE, block, ball, build_frame(translation=(block.width / 2, 0, 0)))
+    cut = Combination("cut", Operation.DIFFERENCE, block, ball, Frame(translation=(block.width / 2, 0, 0)))
     expected = {cut.x, cut.y, cut.z, block.width, block.depth, block.height, ball.radius}
     assert cut.closed_inside.free_symbols == expected
     assert cut.open_inside.free_symbols == expected
@@ -76,7 +77,7 @@ def test_its_conditions_are_in_its_coordinates_and_the_regions_dimensions() -> N
 def test_its_closed_condition_is_non_strict_and_its_open_condition_strict(operation: Operation) -> None:
     """Negating a strict inequality gives a non-strict one, and the other way about, so each form keeps its kind."""
     block, rod = Box("block"), Cylinder("rod")
-    combined = Combination("combined", operation, block, rod, build_frame(translation=(1, 0, 0)))
+    combined = Combination("combined", operation, block, rod, Frame(translation=(1, 0, 0)))
     for condition, kinds in ((combined.closed_inside, (sp.Le, sp.Ge)), (combined.open_inside, (sp.Lt, sp.Gt))):
         inequalities = condition.atoms(sp.Rel)
         assert inequalities
@@ -106,7 +107,7 @@ def test_its_conditions_follow_from_the_regions_at_random_frames_sizes_and_point
         }
         for _ in range(10):
             local = [Fraction(rng.randint(-8, 8), 2) for _ in range(3)]
-            point = _carried(frame, local)
+            point = _carried(frame.matrix, local)
             here, there = {**sizes, **_at(block, point)}, {**sizes, **_at(rod, local)}
             in_block, in_rod = _settled(block.closed_inside, here), _settled(rod.closed_inside, there)
             within_block, within_rod = _settled(block.open_inside, here), _settled(rod.open_inside, there)
@@ -131,7 +132,7 @@ def test_a_flush_cut_leaves_a_sheet_in_the_closed_condition_only() -> None:
     region. The open condition, which is exact for a difference, rightly leaves it out.
     """
     block, slot = Box("block"), Box("slot")
-    cut = Combination("cut", Operation.DIFFERENCE, block, slot, build_frame(translation=(block.width / 2, 0, 0)))
+    cut = Combination("cut", Operation.DIFFERENCE, block, slot, Frame(translation=(block.width / 2, 0, 0)))
     sizes = {block.width: 2, block.depth: 2, block.height: 2, slot.width: 2, slot.depth: 2, slot.height: 2}
     on_sheet = {**sizes, **_at(cut, (Fraction(1, 2), 1, 0))}
     assert (_settled(cut.closed_inside, on_sheet), _settled(cut.open_inside, on_sheet)) == (True, False)
@@ -142,9 +143,7 @@ def test_a_flush_cut_leaves_a_sheet_in_the_closed_condition_only() -> None:
 def test_two_blocks_face_to_face_leave_a_crack_in_the_open_condition_only() -> None:
     """The face two blocks share is inside their union, but not open-in: the open condition of a union is not exact."""
     left, right = Box("left"), Box("right")
-    row = Combination(
-        "row", Operation.UNION, left, right, build_frame(translation=(left.width / 2 + right.width / 2, 0, 0))
-    )
+    row = Combination("row", Operation.UNION, left, right, Frame(translation=(left.width / 2 + right.width / 2, 0, 0)))
     sizes = {left.width: 2, left.depth: 2, left.height: 2, right.width: 2, right.depth: 2, right.height: 2}
     shared = {**sizes, **_at(row, (1, 0, 0))}
     assert (_settled(row.closed_inside, shared), _settled(row.open_inside, shared)) == (True, False)
@@ -154,9 +153,9 @@ def test_a_combination_is_a_region() -> None:
     """It can be combined again, and placed in an assembly, like a primitive."""
     block, ball, rod = Box("block"), Sphere("ball"), Cylinder("rod")
     hollowed = Combination("hollowed", Operation.DIFFERENCE, block, ball)
-    handled = Combination("handled", Operation.UNION, hollowed, rod, build_frame(translation=(0, 0, block.height / 2)))
+    handled = Combination("handled", Operation.UNION, hollowed, rod, Frame(translation=(0, 0, block.height / 2)))
     world = Assembly("world")
-    world.place(handled, build_frame(translation=(10, 0, 0)))
+    world.place(handled, Frame(translation=(10, 0, 0)))
     sizes = {block.width: 4, block.depth: 4, block.height: 4, ball.radius: 1, rod.radius: 1, rod.length: 2}
     points = {(10, 0, 0): False, (11.5, 0, 0): True, (10, 0, 2.5): True, (10, 0, 3.5): False}
     for point, expected in points.items():
@@ -166,7 +165,7 @@ def test_a_combination_is_a_region() -> None:
 def test_a_region_can_be_combined_with_itself() -> None:
     """A ball and the same ball moved along x: the two placements of its coordinates are kept apart."""
     ball = Sphere("ball")
-    pair = Combination("pair", Operation.UNION, ball, ball, build_frame(translation=(3, 0, 0)))
+    pair = Combination("pair", Operation.UNION, ball, ball, Frame(translation=(3, 0, 0)))
     for point, expected in {(0, 0, 0): True, (3, 0, 0): True, (Fraction(3, 2), 0, 0): False}.items():
         assert _settled(pair.closed_inside, {ball.radius: 1, **_at(pair, point)}) == expected
 
@@ -178,6 +177,4 @@ def test_a_combination_needs_a_name_an_operation_and_a_rigid_frame() -> None:
         Combination("", Operation.UNION, block, ball)
     with pytest.raises(TypeError, match="combined by an Operation, not 'union'"):
         Combination("odd", cast("Operation", "union"), block, ball)
-    with pytest.raises(ValueError, match="cannot be shown to be a rotation"):
-        Combination("stretched", Operation.UNION, block, ball, sp.ImmutableMatrix(sp.diag(2, 1, 1, 1)))
     assert Combination("plain", Operation.UNION, block, ball).frame == IDENTITY

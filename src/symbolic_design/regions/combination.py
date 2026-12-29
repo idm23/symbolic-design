@@ -45,7 +45,8 @@ from enum import Enum, auto
 import sympy as sp
 from sympy.logic.boolalg import Boolean, to_nnf
 
-from symbolic_design.regions.region import IDENTITY, Region, as_frame, into_frame
+from symbolic_design.frames import IDENTITY, Frame, into_frame
+from symbolic_design.regions.region import Region
 from symbolic_design.substitution import substitute
 
 
@@ -65,28 +66,25 @@ class Combination:
     """The ``operation`` of ``first`` and ``second``, ``second`` placed by ``frame`` in ``first``'s coordinates.
 
     A difference is ``first`` less ``second``. ``frame`` takes
-    ``second``'s coordinates to ``first``'s, as an assembly's frames do, and
-    is best made by :func:`~symbolic_design.regions.region.build_frame`.
+    ``second``'s coordinates to ``first``'s, as an assembly's frames do.
     """
 
     name: str
     operation: Operation
     first: Region
     second: Region
-    frame: sp.ImmutableMatrix = IDENTITY
+    frame: Frame = IDENTITY
     x: sp.Dummy = field(init=False)
     y: sp.Dummy = field(init=False)
     z: sp.Dummy = field(init=False)
 
     def __post_init__(self) -> None:
-        """Make the combination's coordinates, and check its operation and frame.
+        """Make the combination's coordinates, and check its operation.
 
         Raises
         ------
         ValueError
-            When the combination has no name to label its coordinates with,
-            or the frame is not a rigid frame
-            (:func:`~symbolic_design.regions.region.as_frame`).
+            When the combination has no name to label its coordinates with.
         TypeError
             When the operation is not an :class:`Operation`.
         """
@@ -94,7 +92,6 @@ class Combination:
             raise ValueError("a combination needs a name to label its coordinates")
         if not isinstance(self.operation, Operation):
             raise TypeError(f"regions are combined by an Operation, not {self.operation!r}")
-        object.__setattr__(self, "frame", as_frame(self.frame))
         for coordinate in ("x", "y", "z"):
             object.__setattr__(self, coordinate, sp.Dummy(f"{self.name}.{coordinate}", real=True))
 
@@ -128,7 +125,7 @@ class Combination:
     def _second(self, condition: Boolean) -> Boolean:
         """``condition``, on the second region's coordinates, in the combination's: through the frame."""
         second = self.second
-        local = into_frame(self.frame, self.x, self.y, self.z)
+        local = into_frame(self.frame.matrix, self.x, self.y, self.z)
         return substitute(condition, dict(zip((second.x, second.y, second.z), local, strict=True)))
 
 

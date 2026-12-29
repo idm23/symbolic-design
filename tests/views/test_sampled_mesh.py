@@ -11,9 +11,9 @@ import sympy as sp
 from sympy.logic.boolalg import Boolean
 
 from symbolic_design.exact import Value
+from symbolic_design.frames import Frame
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
-from symbolic_design.regions.region import build_frame
 from symbolic_design.views.mesh import Mesh, mesh
 
 #: A combination with values for its sizes.
@@ -48,7 +48,7 @@ def _volume(surface: Mesh) -> float:
 def _flush_cut() -> tuple[Combination, dict[sp.Dummy, Value]]:
     """A cube of side 2 less its +x half, cut by a cube flush with its other faces."""
     block, slot = Box("block"), Box("slot")
-    cut = Combination("cut", Operation.DIFFERENCE, block, slot, build_frame(translation=(block.width / 2, 0, 0)))
+    cut = Combination("cut", Operation.DIFFERENCE, block, slot, Frame(translation=(block.width / 2, 0, 0)))
     return cut, {block.width: 2, block.depth: 2, block.height: 2, slot.width: 2, slot.depth: 2, slot.height: 2}
 
 
@@ -62,7 +62,7 @@ def _drilled() -> tuple[Combination, dict[sp.Dummy, Value]]:
 def _row() -> tuple[Combination, dict[sp.Dummy, Value]]:
     """Two cubes of side 2 face to face."""
     left, right = Box("left"), Box("right")
-    row = Combination("row", Operation.UNION, left, right, build_frame(translation=(left.width, 0, 0)))
+    row = Combination("row", Operation.UNION, left, right, Frame(translation=(left.width, 0, 0)))
     return row, {left.width: 2, left.depth: 2, left.height: 2, right.width: 2, right.depth: 2, right.height: 2}
 
 
@@ -110,14 +110,14 @@ def test_a_frame_places_a_sampled_mesh() -> None:
     """The same region moved along y: every vertex moves with it."""
     part, sizes = _rounded()
     still = mesh(part, sizes, segments=16)
-    moved = mesh(part, sizes, segments=16, frame=build_frame(translation=(0, 5, 0)))
+    moved = mesh(part, sizes, segments=16, frame=Frame(translation=(0, 5, 0)).matrix)
     assert np.allclose(moved.vertices, still.vertices + np.array([0, 5, 0]))
 
 
 def test_an_empty_combination_has_an_empty_mesh() -> None:
     """Two boxes apart have nothing in common."""
     first, second = Box("first"), Box("second")
-    apart = Combination("apart", Operation.INTERSECTION, first, second, build_frame(translation=(5, 0, 0)))
+    apart = Combination("apart", Operation.INTERSECTION, first, second, Frame(translation=(5, 0, 0)))
     sizes = {first.width: 1, first.depth: 1, first.height: 1, second.width: 1, second.depth: 1, second.height: 1}
     surface = mesh(apart, sizes)
     assert surface.vertices.shape == (0, 3)

@@ -10,9 +10,10 @@ import sympy as sp
 from symbolic_design.assembly import Assembly, Edge
 from symbolic_design.directions import Axis
 from symbolic_design.exact import Value
+from symbolic_design.frames import IDENTITY, Frame, Rows
 from symbolic_design.joints import Prismatic, Revolute
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
-from symbolic_design.regions.region import IDENTITY, Region, build_frame
+from symbolic_design.regions.region import Region
 from symbolic_design.substitution import substitute
 
 #: Exact rotations about z with rational entries, from Pythagorean triples, so that random frames stay rational.
@@ -35,14 +36,14 @@ def _carried(frame: sp.ImmutableMatrix, point: Sequence[Value]) -> list[sp.Expr]
     return [x, y, z]
 
 
-def _rigid_frame(rng: random.Random) -> sp.ImmutableMatrix:
+def _rigid_frame(rng: random.Random) -> Frame:
     """A random exact rigid frame with rational entries: a turn about z, a quarter turns about x, and a move."""
     cosine, sine = rng.choice(_TURNS)
     sign = rng.choice((1, -1))
     about_z = sp.Matrix([[cosine, -sign * sine, 0], [sign * sine, cosine, 0], [0, 0, 1]])
     about_x = sp.rot_axis1(sp.pi / 2 * rng.randint(0, 3))
     move = [Fraction(rng.randint(-6, 6), rng.randint(1, 3)) for _ in range(3)]
-    return build_frame(translation=move, rotation=about_z * about_x)
+    return Frame(translation=move, rotation=Rows(about_z * about_x))
 
 
 def test_an_assembly_has_coordinates_of_its_own() -> None:
@@ -56,8 +57,8 @@ def test_placing_records_an_edge_and_nothing_else() -> None:
     """Regions are kept in the order placed, each by an edge from its parent; the regions themselves are untouched."""
     world = Assembly("world")
     block, ball = Box("block"), Sphere("ball")
-    resting = build_frame(translation=(0, 0, block.height / 2))
-    beside = build_frame(translation=(block.width / 2 + ball.radius, 0, 0))
+    resting = Frame(translation=(0, 0, block.height / 2))
+    beside = Frame(translation=(block.width / 2 + ball.radius, 0, 0))
     world.place(block, resting)
     world.place(ball, beside, on=block)
     assert world.regions == (block, ball)
@@ -69,15 +70,15 @@ def test_frames_compose_down_the_edges() -> None:
     world = Assembly("world")
     block, ball, rod = Box("block"), Sphere("ball"), Cylinder("rod")
     frames = [
-        build_frame(translation=(block.width / 2, 0, block.height / 2)),
-        build_frame(translation=(ball.radius, 0, 0), rotation=sp.rot_axis3(sp.pi / 2)),
-        build_frame(translation=(0, 0, rod.length / 2)),
+        Frame(translation=(block.width / 2, 0, block.height / 2)),
+        Frame(translation=(ball.radius, 0, 0), rotation=Rows(sp.rot_axis3(sp.pi / 2))),
+        Frame(translation=(0, 0, rod.length / 2)),
     ]
     world.place(block, frames[0])
     world.place(ball, frames[1], on=block)
     world.place(rod, frames[2], on=ball)
-    assert world.frame(block) == frames[0]
-    assert world.frame(rod) == frames[0] * frames[1] * frames[2]
+    assert world.frame(block) == frames[0].matrix
+    assert world.frame(rod) == frames[0].matrix * frames[1].matrix * frames[2].matrix
 
 
 def test_being_inside_in_the_assembly_agrees_with_being_inside_in_the_region() -> None:
@@ -107,7 +108,7 @@ def test_being_inside_is_in_the_assembly_s_coordinates() -> None:
     world = Assembly("world")
     block, ball = Box("block"), Sphere("ball")
     world.place(block, IDENTITY)
-    world.place(ball, build_frame(translation=(block.width, 0, 0)), on=block)
+    world.place(ball, Frame(translation=(block.width, 0, 0)), on=block)
     assert world.closed_inside(ball).free_symbols == {world.x, world.y, world.z, ball.radius, block.width}
     assert world.open_inside(ball).free_symbols == world.closed_inside(ball).free_symbols
 
@@ -128,13 +129,6 @@ def test_a_parent_is_placed_before_its_children() -> None:
         world.place(Sphere("ball"), IDENTITY, on=Box("block"))
 
 
-def test_a_frame_is_rigid() -> None:
-    """A scaling is not a placement."""
-    world = Assembly("world")
-    with pytest.raises(ValueError, match="cannot be shown to be a rotation"):
-        world.place(Box("block"), sp.ImmutableMatrix(sp.diag(2, 1, 1, 1)))
-
-
 def test_only_placed_regions_have_frames() -> None:
     """Asking about a region the assembly does not hold is an error, not an identity frame."""
     world = Assembly("world")
@@ -152,13 +146,13 @@ def test_a_joint_moves_its_region_after_the_frame_places_it() -> None:
     world = Assembly("world")
     post, arm, slider = Box("post"), Box("arm"), Sphere("slider")
     turn, slide = Revolute("turn"), Prismatic("slide", Axis.X)
-    up, out = build_frame(translation=(0, 0, 1)), build_frame(translation=(2, 0, 0))
+    up, out = Frame(translation=(0, 0, 1)), Frame(translation=(2, 0, 0))
     world.place(post, IDENTITY)
     world.place(arm, up, on=post, joint=turn)
     world.place(slider, out, on=arm, joint=slide)
     assert world.edges[1] == Edge(post, arm, up, turn)
-    assert world.frame(arm) == up * turn.motion
-    difference = world.frame(slider) - up * turn.motion * out * slide.motion
+    assert world.frame(arm) == up.matrix * turn.motion
+    difference = world.frame(slider) - up.matrix * turn.motion * out.matrix * slide.motion
     assert difference.applyfunc(sp.expand) == sp.zeros(4, 4)
     assert world.joints == (turn, slide)
 
@@ -169,8 +163,8 @@ def test_being_inside_follows_the_joints() -> None:
     post, arm, slider = Box("post"), Box("arm"), Sphere("slider")
     turn, slide = Revolute("turn"), Prismatic("slide", Axis.X)
     world.place(post, IDENTITY)
-    world.place(arm, build_frame(translation=(0, 0, 1)), on=post, joint=turn)
-    world.place(slider, build_frame(translation=(2, 0, 0)), on=arm, joint=slide)
+    world.place(arm, Frame(translation=(0, 0, 1)), on=post, joint=turn)
+    world.place(slider, Frame(translation=(2, 0, 0)), on=arm, joint=slide)
     pose = {turn.angle: sp.pi / 2, slide.displacement: 1, slider.radius: Fraction(1, 2)}
     inside = world.closed_inside(slider)
     assert substitute(inside, {**pose, **_at(world, (0, 3, 1))}) == sp.true
@@ -182,9 +176,9 @@ def test_a_region_placed_without_a_joint_is_welded() -> None:
     """No joint, no motion: the edge's placement is its frame, and the assembly lists no joints."""
     world = Assembly("world")
     block = Box("block")
-    frame = build_frame(translation=(1, 2, 3))
+    frame = Frame(translation=(1, 2, 3))
     world.place(block, frame)
-    assert world.edges[0].placement == frame
+    assert world.edges[0].placement == frame.matrix
     assert world.joints == ()
 
 

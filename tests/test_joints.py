@@ -7,9 +7,9 @@ import sympy as sp
 
 from symbolic_design.assembly import Assembly
 from symbolic_design.directions import Axis, Direction, Normalized, Spherical, UnitVector
+from symbolic_design.frames import IDENTITY, Frame, Turn
 from symbolic_design.joints import Joint, Prismatic, Revolute
 from symbolic_design.regions.primitives import Sphere
-from symbolic_design.regions.region import IDENTITY, build_frame
 from symbolic_design.substitution import substitute
 
 #: Directions in every form: the coordinate axes both ways, rational components, and ones with roots and sines.
@@ -35,8 +35,7 @@ class _Screw:
     @property
     def motion(self) -> sp.ImmutableMatrix:
         """The turn and the rise together."""
-        c, s = sp.cos(self.angle), sp.sin(self.angle)
-        return build_frame(translation=(0, 0, self.pitch * self.angle), rotation=[[c, -s, 0], [s, c, 0], [0, 0, 1]])
+        return Frame(translation=(0, 0, self.pitch * self.angle), rotation=Turn(Axis.Z, self.angle)).matrix
 
 
 @dataclass(frozen=True, eq=False)
@@ -100,7 +99,7 @@ def test_a_turn_is_a_rotation_that_keeps_its_axis(axis: Direction) -> None:
     k = _column(axis)
     assert _is_zero(turn * k - k)
     assert joint.motion[:3, 3] == sp.zeros(3, 1)
-    assert _is_zero(substitute(joint.motion, {joint.angle: 0}) - IDENTITY)
+    assert _is_zero(substitute(joint.motion, {joint.angle: 0}) - IDENTITY.matrix)
     across = k.cross(sp.Matrix([1, 0, 0]) if k[0] == 0 else sp.Matrix([0, 0, 1]))
     quarter = turn.subs(joint.angle, sp.pi / 2)
     assert _is_zero(quarter * across - k.cross(across))
@@ -112,7 +111,7 @@ def test_a_slide_moves_along_its_axis_and_turns_nothing(axis: Direction) -> None
     joint = Prismatic("rail", axis)
     assert _turn(joint.motion) == sp.eye(3)
     assert sp.Matrix(joint.motion[:3, 3]) == joint.displacement * _column(axis)
-    assert substitute(joint.motion, {joint.displacement: 0}) == IDENTITY
+    assert substitute(joint.motion, {joint.displacement: 0}) == IDENTITY.matrix
 
 
 def test_anything_that_gives_a_rigid_motion_is_a_joint() -> None:
@@ -123,7 +122,7 @@ def test_anything_that_gives_a_rigid_motion_is_a_joint() -> None:
     world = Assembly("world")
     world.place(ball, IDENTITY, joint=joint)
     assert world.joints == (screw,)
-    assert substitute(world.frame(ball), {screw.angle: 2 * sp.pi}) == build_frame(translation=(0, 0, sp.pi))
+    assert substitute(world.frame(ball), {screw.angle: 2 * sp.pi}) == Frame(translation=(0, 0, sp.pi)).matrix
 
 
 def test_a_motion_must_be_rigid() -> None:

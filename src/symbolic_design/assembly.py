@@ -24,8 +24,9 @@ from dataclasses import dataclass, field
 import sympy as sp
 from sympy.logic.boolalg import Boolean
 
+from symbolic_design.frames import Frame, as_frame, into_frame
 from symbolic_design.joints import Joint
-from symbolic_design.regions.region import Region, as_frame, into_frame
+from symbolic_design.regions.region import Region
 from symbolic_design.substitution import substitute
 
 
@@ -35,15 +36,15 @@ class Edge:
 
     parent: "Region | Assembly"
     child: Region
-    frame: sp.ImmutableMatrix
+    frame: Frame
     joint: Joint | None = None
 
     @property
     def placement(self) -> sp.ImmutableMatrix:
         """The frame taking ``child``'s coordinates to ``parent``'s: ``frame``, then the joint's motion."""
         if self.joint is None:
-            return self.frame
-        return sp.ImmutableMatrix(self.frame * self.joint.motion)
+            return self.frame.matrix
+        return sp.ImmutableMatrix(self.frame.matrix * self.joint.motion)
 
 
 @dataclass(frozen=True, eq=False)
@@ -84,9 +85,7 @@ class Assembly:
         """The joints, in the order the regions they move were placed."""
         return tuple(edge.joint for edge in self._edges.values() if edge.joint is not None)
 
-    def place(
-        self, child: Region, frame: sp.MatrixBase, on: Region | None = None, *, joint: Joint | None = None
-    ) -> None:
+    def place(self, child: Region, frame: Frame, on: Region | None = None, *, joint: Joint | None = None) -> None:
         """Place ``child`` by ``frame`` in the coordinates of ``on``, or of the assembly when ``on`` is not given.
 
         With a ``joint``, ``child`` then moves by it, in the coordinates ``frame`` sets up; without one it is welded.
@@ -95,8 +94,8 @@ class Assembly:
         ------
         ValueError
             When ``child`` is already placed, ``on`` is not, ``joint`` already
-            moves another region, or ``frame`` or the joint's motion is not a
-            rigid frame (:func:`~symbolic_design.regions.region.as_frame`).
+            moves another region, or the joint's motion is not a rigid frame
+            (:func:`~symbolic_design.frames.as_frame`).
         """
         if child in self._edges:
             raise ValueError(f"{child.name} is already placed in {self.name}")
@@ -106,7 +105,7 @@ class Assembly:
             if joint in self.joints:
                 raise ValueError(f"{joint.name} already moves a region of {self.name}")
             as_frame(joint.motion)
-        self._edges[child] = Edge(self if on is None else on, child, as_frame(frame), joint)
+        self._edges[child] = Edge(self if on is None else on, child, frame, joint)
 
     def frame(self, region: Region) -> sp.ImmutableMatrix:
         """The frame taking ``region``'s coordinates to the assembly's: the edges' placements from the assembly down.
