@@ -1,13 +1,36 @@
 """Exact expressions written as JSON and read back: the same expression, written the same way every time."""
 
+import json
+from pathlib import Path
+
 import pytest
 import sympy as sp
 
 from symbolic_design.serialization.expressions import Json, number, rational, read, written
+from symbolic_design.serialization.layout import laid_out
 
 A, B = sp.Dummy("a", positive=True), sp.Dummy("b", real=True)
-KEYS: dict[sp.Symbol, str] = {A: "pin.radius", B: "mount"}
+LENGTH, TILT = sp.Dummy("length", positive=True), sp.Dummy("tilt", real=True)
+KEYS: dict[sp.Symbol, str] = {A: "pin.radius", B: "mount", LENGTH: "pole.length", TILT: "tilt"}
 SYMBOLS = {key: symbol for symbol, key in KEYS.items()}
+
+#: Where the examples are written out, to be read as a person would read them.
+EXAMPLES_FILE = Path(__file__).with_name("expressions.json")
+
+#: An expression of each sort that can be written, by what it is: the file above holds them written and laid out.
+EXAMPLES: dict[str, sp.Expr] = {
+    "a whole number": sp.Integer(3),
+    "a fraction": sp.Rational(-7, 3),
+    "a symbol": A,
+    "a third of the mount": B / 3,
+    "half the pole's length less the pin's radius": LENGTH / 2 - A,
+    "a quotient": 1 / (A + B),
+    "a square": A**2,
+    "a quarter turn past the tilt": sp.pi / 2 + TILT,
+    "the square root of two, halved": sp.sqrt(2) / 2,
+    "a power of minus three halves": A ** sp.Rational(-3, 2),
+    "the distance between two points": sp.sqrt((LENGTH - B) ** 2 + A**2 + sp.Rational(1, 4)),
+}
 
 
 @pytest.mark.parametrize(
@@ -104,3 +127,11 @@ def test_numbers_are_fractions_in_lowest_terms() -> None:
     assert all(isinstance(value, sp.Rational) for value in values)
     assert [number(value) for value in values if isinstance(value, sp.Rational)] == ["3", "-1/2", "3/2"]
     assert rational("-22/7") == sp.Rational(-22, 7)
+
+
+def test_the_examples_file_is_the_examples_written_and_laid_out() -> None:
+    """``expressions.json`` is every example written and laid out, and it reads back as the examples."""
+    text = laid_out({name: written(expression, KEYS) for name, expression in EXAMPLES.items()})
+    assert text == EXAMPLES_FILE.read_text(encoding="utf-8")
+    examples = json.loads(text)
+    assert {name: read(written_expression, SYMBOLS) for name, written_expression in examples.items()} == EXAMPLES
