@@ -1,0 +1,33 @@
+{
+  "a fraction": "-7/3",
+  "a power of minus three halves": {"power": [{"symbol": "pin.radius"}, "-3/2"]},
+  "a quarter turn past the tilt": {
+    "add": [{"mul": ["1/2", {"constant": "pi"}]}, {"symbol": "tilt"}]
+  },
+  "a quotient": {"power": [{"add": [{"symbol": "mount"}, {"symbol": "pin.radius"}]}, "-1"]},
+  "a square": {"power": [{"symbol": "pin.radius"}, "2"]},
+  "a symbol": {"symbol": "pin.radius"},
+  "a third of the mount": {"mul": ["1/3", {"symbol": "mount"}]},
+  "a whole number": "3",
+  "half the pole's length less the pin's radius": {
+    "add": [{"mul": ["-1", {"symbol": "pin.radius"}]}, {"mul": ["1/2", {"symbol": "pole.length"}]}]
+  },
+  "the distance between two points": {
+    "power": [
+      {
+        "add": [
+          "1/4",
+          {
+            "power": [
+              {"add": [{"mul": ["-1", {"symbol": "mount"}]}, {"symbol": "pole.length"}]},
+              "2"
+            ]
+          },
+          {"power": [{"symbol": "pin.radius"}, "2"]}
+        ]
+      },
+      "1/2"
+    ]
+  },
+  "the square root of two, halved": {"mul": ["1/2", {"power": ["2", "1/2"]}]}
+}
