@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import pytest
 import sympy as sp
@@ -97,6 +98,12 @@ def test_a_design_is_written_the_same_after_reading_it_back(made: Callable[[], D
     """Writing, reading and writing again gives the same text."""
     text = dump_design(made())
     assert dump_design(load_design(text)) == text
+
+
+@pytest.mark.parametrize(("made", "name"), [(_link, "link"), (_robot, "assembly")], ids=["link", "assembly"])
+def test_the_example_files_are_the_designs_written(made: Callable[[], Design], name: str) -> None:
+    """``link.design.json`` and ``assembly.design.json``, to be read as a person would, are the designs written."""
+    assert dump_design(made()) == Path(__file__).with_name(f"{name}.design.json").read_text(encoding="utf-8")
 
 
 def test_a_link_read_back_is_the_same_region() -> None:

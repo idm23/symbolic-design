@@ -1,0 +1,44 @@
+{
+  "assembly": {
+    "edges": [
+      {
+        "child": "post",
+        "frame": {"translation": ["0", "0", {"mul": ["1/2", {"symbol": "post.height"}]}]}
+      },
+      {
+        "child": "arm",
+        "frame": {
+          "rotation": {
+            "turn": {"angle": {"mul": ["1/2", {"constant": "pi"}]}, "axis": {"axis": "x"}}
+          },
+          "translation": ["0", "0", {"mul": ["1/2", {"symbol": "post.height"}]}]
+        },
+        "joint": {"axis": {"axis": "minus_y"}, "key": "turn", "kind": "revolute", "name": "turn"},
+        "on": "post"
+      },
+      {
+        "child": "slider",
+        "frame": {"translation": [{"mul": ["1/2", {"symbol": "arm.width"}]}, "0", "0"]},
+        "joint": {
+          "axis": {"normalized": ["1", "0", "1"]},
+          "key": "slide",
+          "kind": "prismatic",
+          "name": "slide"
+        },
+        "on": "arm"
+      },
+      {"child": "ball", "frame": {"translation": ["0", "0", {"symbol": "mount"}]}, "on": "slider"}
+    ],
+    "name": "world"
+  },
+  "format": "symbolic-design design",
+  "parameters": [{"key": "mount", "positive": true}],
+  "regions": [
+    {"key": "post", "kind": "box", "name": "post"},
+    {"key": "arm", "kind": "box", "name": "arm"},
+    {"key": "slider", "kind": "box", "name": "slider"},
+    {"key": "ball", "kind": "sphere", "name": "ball"}
+  ],
+  "relations": {"ball.radius": {"mul": ["1/2", {"symbol": "arm.depth"}]}},
+  "version": 1
+}

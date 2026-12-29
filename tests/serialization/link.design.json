@@ -1,0 +1,58 @@
+{
+  "format": "symbolic-design design",
+  "parameters": [{"key": "mount", "positive": true}],
+  "region": "cut",
+  "regions": [
+    {"key": "pole", "kind": "cylinder", "name": "pole"},
+    {"key": "pin", "kind": "cylinder", "name": "pin"},
+    {
+      "first": "pole",
+      "frame": {
+        "rotation": {"onto": {"axis": "x"}},
+        "translation": [
+          "0",
+          "0",
+          {
+            "add": [
+              {"mul": ["-1", {"symbol": "pin.radius"}]},
+              {"mul": ["1/2", {"symbol": "pole.length"}]}
+            ]
+          }
+        ]
+      },
+      "key": "pinned",
+      "kind": "combination",
+      "name": "pinned",
+      "operation": "difference",
+      "second": "pin"
+    },
+    {"key": "cap", "kind": "frustum", "name": "cap"},
+    {
+      "first": "pinned",
+      "frame": {"translation": ["0", "0", {"mul": ["1/2", {"symbol": "pole.length"}]}]},
+      "key": "capped",
+      "kind": "combination",
+      "name": "capped",
+      "operation": "union",
+      "second": "cap"
+    },
+    {"key": "floor", "kind": "half_space", "name": "floor"},
+    {
+      "first": "capped",
+      "frame": {
+        "rotation": {"onto": {"axis": "minus_z"}},
+        "translation": ["0", "0", {"mul": ["-1", {"symbol": "mount"}]}]
+      },
+      "key": "cut",
+      "kind": "combination",
+      "name": "cut",
+      "operation": "difference",
+      "second": "floor"
+    }
+  ],
+  "relations": {
+    "cap.top_radius": {"mul": ["1/2", {"symbol": "pole.radius"}]},
+    "pin.radius": {"mul": ["1/3", {"symbol": "mount"}]}
+  },
+  "version": 1
+}
