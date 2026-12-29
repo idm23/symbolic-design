@@ -10,9 +10,10 @@ import sympy as sp
 from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
+from symbolic_design.frames import Frame
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
-from symbolic_design.regions.region import build_frame
+from symbolic_design.rotations import RowsRotation
 from symbolic_design.substitution import substitute
 from symbolic_design.views.shader import fragment_shader
 from symbolic_design.views.viewer import viewer
@@ -47,7 +48,7 @@ def _drilled() -> tuple[Assembly, dict[sp.Dummy, float]]:
     drilled = Combination("drilled", Operation.DIFFERENCE, rounded, hole)
     world = Assembly("world")
     turn = [[0, 0, 1], [1, 0, 0], [0, 1, 0]]
-    world.place(drilled, build_frame(translation=(1, -2, 0.5), rotation=turn))
+    world.place(drilled, Frame(translation=(1, -2, 0.5), rotation=RowsRotation(turn)))
     return world, {cube.width: 2, cube.depth: 2, cube.height: 2, ball.radius: 1.3, hole.radius: 0.5, hole.length: 3}
 
 
@@ -79,8 +80,8 @@ def test_the_shader_has_one_meeting_per_part_and_no_powers() -> None:
     """A ball and a block: a function finding each, and every power written as a product, as GLSL needs."""
     ball, block = Sphere("ball"), Box("block")
     world = Assembly("world")
-    world.place(ball, build_frame())
-    world.place(block, build_frame(translation=(3, 0, 0)))
+    world.place(ball, Frame())
+    world.place(block, Frame(translation=(3, 0, 0)))
     shader = fragment_shader(world, {ball.radius: 1, block.width: 1, block.depth: 1, block.height: 1}, _GREY)
     assert shader.startswith("#version 300 es\n")
     assert "float meet0(" in shader
@@ -92,7 +93,7 @@ def test_the_shader_has_one_meeting_per_part_and_no_powers() -> None:
 def test_a_part_of_degree_four_is_not_drawn_yet() -> None:
     """Roots are found in closed form, up to degree two along a ray."""
     world = Assembly("world")
-    world.place(_Rounded("rounded"), build_frame())
+    world.place(_Rounded("rounded"), Frame())
     with pytest.raises(ValueError, match="rounded has an inequality of degree 4 along a ray, and only up to 2"):
         fragment_shader(world, {}, _GREY)
 
@@ -101,7 +102,7 @@ def test_a_missing_value_is_named() -> None:
     """A shader cannot be written for a part of unknown size."""
     ball = Sphere("ball")
     world = Assembly("world")
-    world.place(ball, build_frame())
+    world.place(ball, Frame())
     with pytest.raises(ValueError, match=r"to draw ball, give values for _ball\.radius"):
         fragment_shader(world, {}, _GREY)
 

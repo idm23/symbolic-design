@@ -20,13 +20,14 @@ swing round a point away from its centre is placed, welded, on one whose
 origin is there.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
 import sympy as sp
 
 from symbolic_design.directions import Axis, Direction
+from symbolic_design.frames import Frame
+from symbolic_design.rotations import TurnRotation
 
 
 class Joint(Protocol):
@@ -68,14 +69,8 @@ class Revolute:
 
     @property
     def motion(self) -> sp.ImmutableMatrix:
-        """The frame that turns by the angle about the axis, by Rodrigues' formula ``I + sin K + (1 - cos) K**2``.
-
-        ``K`` is the cross product with the unit axis ``k``, as a matrix, so ``K**2 = k k^T - I``.
-        """
-        x, y, z = self.axis.unit
-        cross = sp.Matrix([[0, -z, y], [z, 0, -x], [-y, x, 0]])
-        turn = sp.eye(3) + sp.sin(self.angle) * cross + (1 - sp.cos(self.angle)) * cross**2
-        return _frame(turn.applyfunc(sp.expand), (0, 0, 0))
+        """The frame that turns by the angle about the axis (:class:`~symbolic_design.rotations.TurnRotation`)."""
+        return Frame(rotation=TurnRotation(self.axis, self.angle)).matrix
 
 
 @dataclass(frozen=True, eq=False)
@@ -100,7 +95,7 @@ class Prismatic:
     @property
     def motion(self) -> sp.ImmutableMatrix:
         """The frame that moves by the displacement along the axis, turning nothing."""
-        return _frame(sp.eye(3), [self.displacement * component for component in self.axis.unit])
+        return Frame(translation=[self.displacement * component for component in self.axis.unit]).matrix
 
 
 def _named(name: str) -> None:
@@ -113,9 +108,3 @@ def _named(name: str) -> None:
     """
     if not name:
         raise ValueError("a joint needs a name to label its variable")
-
-
-def _frame(turn: sp.MatrixBase, move: Sequence[sp.Expr | int]) -> sp.ImmutableMatrix:
-    """The frame of rotation ``turn`` and translation ``move``, which are known to make a rigid frame."""
-    rows = [[*turn.row(row), move[row]] for row in range(3)]
-    return sp.ImmutableMatrix([*rows, [0, 0, 0, 1]])

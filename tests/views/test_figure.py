@@ -9,9 +9,9 @@ import sympy as sp
 from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
+from symbolic_design.frames import IDENTITY, Frame
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
-from symbolic_design.regions.region import IDENTITY, build_frame
 from symbolic_design.views.figure import figure
 
 
@@ -40,8 +40,8 @@ def test_each_part_is_one_named_surface_where_the_assembly_places_it() -> None:
     block, ball, rod = Box("block"), Sphere("ball"), Cylinder("rod")
     world = Assembly("world")
     world.place(block, IDENTITY)
-    world.place(ball, build_frame(translation=(3, 0, 0)), on=block)
-    world.place(rod, build_frame(translation=(3, 0, 0)), on=ball)
+    world.place(ball, Frame(translation=(3, 0, 0)), on=block)
+    world.place(rod, Frame(translation=(3, 0, 0)), on=ball)
     sizes = {block.width: 1, block.depth: 1, block.height: 1, ball.radius: 1, rod.radius: 1, rod.length: 1}
     drawn = figure(world, sizes)
     traces = [trace for trace in drawn.data if isinstance(trace, go.Mesh3d)]
@@ -63,10 +63,10 @@ def test_a_part_without_values_is_not_drawn() -> None:
 def test_a_combination_is_drawn_as_one_surface() -> None:
     """A block with a ball cut from its corner, placed along x: one mesh, named for the combination."""
     block, ball = Box("block"), Sphere("ball")
-    corner = build_frame(translation=(block.width / 2, block.depth / 2, block.height / 2))
+    corner = Frame(translation=(block.width / 2, block.depth / 2, block.height / 2))
     nicked = Combination("nicked", Operation.DIFFERENCE, block, ball, corner)
     world = Assembly("world")
-    world.place(nicked, build_frame(translation=(10, 0, 0)))
+    world.place(nicked, Frame(translation=(10, 0, 0)))
     drawn = figure(world, {block.width: 2, block.depth: 2, block.height: 2, ball.radius: 1}, segments=16)
     traces = [trace for trace in drawn.data if isinstance(trace, go.Mesh3d)]
     assert [trace.name for trace in traces] == ["nicked"]
