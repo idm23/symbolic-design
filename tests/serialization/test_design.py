@@ -132,7 +132,10 @@ def test_an_assembly_read_back_has_the_same_frames_and_joints() -> None:
     for before, after in zip(design.root.joints, again.root.joints, strict=True):
         assert (type(after), after.name) == (type(before), before.name)
         assert after.motion == before.motion.xreplace(renaming)
-    assert {str(symbol) for symbol in variables(again)} == {"_turn.angle", "_slide.displacement"}
+    turn, slide = again.root.joints
+    assert isinstance(turn, Revolute)
+    assert isinstance(slide, Prismatic)
+    assert variables(again) == {turn.angle, slide.displacement}
 
 
 @pytest.mark.parametrize("rotation", _ROTATIONS)
