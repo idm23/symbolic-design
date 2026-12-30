@@ -67,10 +67,10 @@ def _is_zero(matrix: sp.MatrixBase) -> bool:
 
 
 def test_a_joint_makes_a_real_variable_of_its_own() -> None:
-    """Each joint's variable is a real Dummy labelled with its name; two joints named alike have two variables."""
+    """Each joint's variable is a real symbol named by its name and id; two joints named alike have two variables."""
     first, second = Revolute("S"), Revolute("S")
     slide = Prismatic("rail")
-    assert [str(first.angle), str(slide.displacement)] == ["_S.angle", "_rail.displacement"]
+    assert [str(first.angle), str(slide.displacement)] == [f"S.angle#{first.id}", f"rail.displacement#{slide.id}"]
     assert first.angle.is_real
     assert slide.displacement.is_real
     assert first.angle != second.angle

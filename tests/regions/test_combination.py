@@ -22,7 +22,7 @@ from symbolic_design.substitution import substitute
 _TURNS = [(Fraction(3, 5), Fraction(4, 5)), (Fraction(5, 13), Fraction(12, 13)), (Fraction(8, 17), Fraction(15, 17))]
 
 
-def _at(region: Region | Assembly, point: Sequence[Value]) -> dict[sp.Dummy, Value]:
+def _at(region: Region | Assembly, point: Sequence[Value]) -> dict[sp.Symbol, Value]:
     """The substitution putting ``point`` for the coordinates of ``region``."""
     first, second, third = point
     return {region.x: first, region.y: second, region.z: third}
@@ -48,7 +48,7 @@ def _rigid_frame(rng: random.Random) -> Frame:
     return Frame(translation=move, rotation=RowsRotation(about_z * about_x))
 
 
-def _settled(condition: Boolean, substitution: dict[sp.Dummy, Value]) -> bool:
+def _settled(condition: Boolean, substitution: dict[sp.Symbol, Value]) -> bool:
     """Whether ``condition`` holds once ``substitution`` is made, which must settle it."""
     settled = substitute(condition, substitution)
     assert settled in (sp.true, sp.false), f"{condition} is not settled"
@@ -56,11 +56,11 @@ def _settled(condition: Boolean, substitution: dict[sp.Dummy, Value]) -> bool:
 
 
 def test_a_combination_has_coordinates_of_its_own() -> None:
-    """Real Dummies labelled with its name, apart from either region's."""
+    """Real symbols named by its name and id, apart from either region's."""
     block, ball = Box("block"), Sphere("ball")
     cut = Combination("cut", Operation.DIFFERENCE, block, ball)
     coordinates = [cut.x, cut.y, cut.z]
-    assert [str(coordinate) for coordinate in coordinates] == ["_cut.x", "_cut.y", "_cut.z"]
+    assert [str(coordinate) for coordinate in coordinates] == [f"cut.{axis}#{cut.id}" for axis in "xyz"]
     assert all(coordinate.is_real for coordinate in coordinates)
     assert not set(coordinates) & {block.x, block.y, block.z, ball.x, ball.y, ball.z}
 
@@ -99,7 +99,7 @@ def test_its_conditions_follow_from_the_regions_at_random_frames_sizes_and_point
         block, rod = Box("block"), Cylinder("rod")
         frame = _rigid_frame(rng)
         combined = Combination("combined", operation, block, rod, frame)
-        sizes: dict[sp.Dummy, Value] = {
+        sizes: dict[sp.Symbol, Value] = {
             block.width: rng.randint(1, 6),
             block.depth: rng.randint(1, 6),
             block.height: rng.randint(1, 6),

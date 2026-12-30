@@ -18,7 +18,7 @@ from symbolic_design.exact import Value, as_expression
 #: What a substitution can be made in: an expression, a condition such as whether a point is in a region, or a
 #: matrix such as a frame.
 Target = TypeVar("Target", sp.Expr, Boolean, sp.ImmutableMatrix)
-#: The kind of symbol a substitution replaces, so a mapping of a primitive's dimensions (``Dummy``) is accepted.
+#: The kind of symbol a substitution replaces, so a mapping of any kind of symbol, a ``Dummy`` among them, is accepted.
 Replaced = TypeVar("Replaced", bound=sp.Symbol)
 
 

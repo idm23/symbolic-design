@@ -17,7 +17,7 @@ from symbolic_design.regions.primitives import Box, Cylinder, Empty, Sphere
 from symbolic_design.views.mesh import Mesh, mesh
 
 #: A combination with values for its sizes.
-Made = Callable[[], tuple[Combination, dict[sp.Dummy, Value]]]
+Made = Callable[[], tuple[Combination, dict[sp.Symbol, Value]]]
 
 
 @dataclass(frozen=True, eq=False)
@@ -45,28 +45,28 @@ def _volume(surface: Mesh) -> float:
     return float(np.linalg.det(surface.vertices[surface.triangles]).sum() / 6)
 
 
-def _flush_cut() -> tuple[Combination, dict[sp.Dummy, Value]]:
+def _flush_cut() -> tuple[Combination, dict[sp.Symbol, Value]]:
     """A cube of side 2 less its +x half, cut by a cube flush with its other faces."""
     block, slot = Box("block"), Box("slot")
     cut = Combination("cut", Operation.DIFFERENCE, block, slot, Frame(translation=(block.width / 2, 0, 0)))
     return cut, {block.width: 2, block.depth: 2, block.height: 2, slot.width: 2, slot.depth: 2, slot.height: 2}
 
 
-def _drilled() -> tuple[Combination, dict[sp.Dummy, Value]]:
+def _drilled() -> tuple[Combination, dict[sp.Symbol, Value]]:
     """A cube of side 2 with a hole of radius a half through it along z, flush with its top and bottom."""
     block, hole = Box("block"), Cylinder("hole")
     drilled = Combination("drilled", Operation.DIFFERENCE, block, hole)
     return drilled, {block.width: 2, block.depth: 2, block.height: 2, hole.radius: 0.5, hole.length: 2}
 
 
-def _row() -> tuple[Combination, dict[sp.Dummy, Value]]:
+def _row() -> tuple[Combination, dict[sp.Symbol, Value]]:
     """Two cubes of side 2 face to face."""
     left, right = Box("left"), Box("right")
     row = Combination("row", Operation.UNION, left, right, Frame(translation=(left.width, 0, 0)))
     return row, {left.width: 2, left.depth: 2, left.height: 2, right.width: 2, right.depth: 2, right.height: 2}
 
 
-def _rounded() -> tuple[Combination, dict[sp.Dummy, Value]]:
+def _rounded() -> tuple[Combination, dict[sp.Symbol, Value]]:
     """A cube of side 2 with its corners rounded off by a ball of radius 1.2 about its centre."""
     block, ball = Box("block"), Sphere("ball")
     rounded = Combination("rounded", Operation.INTERSECTION, block, ball)
@@ -143,7 +143,7 @@ def test_every_size_of_a_combination_needs_a_value() -> None:
     second = part.second
     assert isinstance(second, Box)
     del sizes[second.depth]
-    with pytest.raises(ValueError, match=r"to draw cut, give values for _slot\.depth"):
+    with pytest.raises(ValueError, match=r"to draw cut, give values for slot\.depth#[0-9a-f]{8}"):
         mesh(part, sizes)
 
 

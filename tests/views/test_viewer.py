@@ -41,7 +41,7 @@ class _Rounded:
         return sp.Lt(self.x**4 + self.y**4 + self.z**4, 1)
 
 
-def _drilled() -> tuple[Assembly, dict[sp.Dummy, float]]:
+def _drilled() -> tuple[Assembly, dict[sp.Symbol, float]]:
     """A rounded cube with a bore through it, turned and moved off the origin, so every coefficient is in play."""
     cube, ball, hole = Box("cube"), Sphere("ball"), Cylinder("hole")
     rounded = Combination("rounded", Operation.INTERSECTION, cube, ball)
@@ -103,7 +103,7 @@ def test_a_missing_value_is_named() -> None:
     ball = Sphere("ball")
     world = Assembly("world")
     world.place(ball, Frame())
-    with pytest.raises(ValueError, match=r"to draw ball, give values for _ball\.radius"):
+    with pytest.raises(ValueError, match=r"to draw ball, give values for ball\.radius#[0-9a-f]{8}"):
         fragment_shader(world, {}, _GREY)
 
 

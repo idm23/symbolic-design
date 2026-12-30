@@ -1,20 +1,22 @@
 """Primitive regions, each with coordinates of its own: boxes, spheres, cylinders, frustums, half-spaces, nothing.
 
-A primitive is never given its sizes. It makes a symbol for each, a SymPy
-``Dummy`` that is positive and equal only to itself, so every primitive is
-a genuine box, sphere, cylinder or frustum whatever its sizes turn out to
-be, and no two primitives share a dimension by accident. Sizes are given
-later, by substituting values or relations for these symbols
+A primitive is never given its sizes. It makes a symbol for each, positive
+and its own (:mod:`~symbolic_design.ids`), so every primitive is a genuine
+box, sphere, cylinder or frustum whatever its sizes turn out to be, and no
+two primitives share a dimension by accident. Sizes are given later, by
+substituting values or relations for these symbols
 (:func:`~symbolic_design.substitution.substitute`). A half-space has no
 sizes at all, and neither has the empty region.
 
-A primitive likewise makes its own coordinates ``x``, ``y`` and ``z``,
-real ``Dummy`` symbols, and says what it is by the condition on them of being
-inside it (``closed_inside``).
+A primitive likewise makes its own coordinates ``x``, ``y`` and ``z``, real
+symbols, and says what it is by the condition on them of being inside it
+(``closed_inside``).
 
-The name is a label for reading only: a dimension prints as
-``_pin.radius``, but two primitives named alike are still two primitives.
-A primitive equals only itself.
+The name is a label for reading; what makes a primitive's symbols its own
+is its id. A dimension prints as ``pin.radius#3f2a9c1e``, and two
+primitives named alike are still two primitives. A primitive made again
+with the same name and id, as one read back from a file is, has the same
+symbols.
 
 Every primitive is laid about the origin of its own coordinates: a box spans
 ``-width / 2`` to ``width / 2`` along x, and likewise its depth along y and
@@ -37,18 +39,21 @@ from typing import TypeAlias
 import sympy as sp
 from sympy.logic.boolalg import Boolean
 
+from symbolic_design.ids import check_id, new_id, owned
+
 
 @dataclass(frozen=True, eq=False)
 class Box:
     """The closed box of ``width``, ``depth`` and ``height`` about its origin, its faces parallel to its axes."""
 
     name: str
-    x: sp.Dummy = field(init=False)
-    y: sp.Dummy = field(init=False)
-    z: sp.Dummy = field(init=False)
-    width: sp.Dummy = field(init=False)
-    depth: sp.Dummy = field(init=False)
-    height: sp.Dummy = field(init=False)
+    id: str = field(default_factory=new_id)
+    x: sp.Symbol = field(init=False)
+    y: sp.Symbol = field(init=False)
+    z: sp.Symbol = field(init=False)
+    width: sp.Symbol = field(init=False)
+    depth: sp.Symbol = field(init=False)
+    height: sp.Symbol = field(init=False)
 
     def __post_init__(self) -> None:
         """Make the box's coordinates and dimensions."""
@@ -70,10 +75,11 @@ class Sphere:
     """The closed ball of ``radius`` about its origin."""
 
     name: str
-    x: sp.Dummy = field(init=False)
-    y: sp.Dummy = field(init=False)
-    z: sp.Dummy = field(init=False)
-    radius: sp.Dummy = field(init=False)
+    id: str = field(default_factory=new_id)
+    x: sp.Symbol = field(init=False)
+    y: sp.Symbol = field(init=False)
+    z: sp.Symbol = field(init=False)
+    radius: sp.Symbol = field(init=False)
 
     def __post_init__(self) -> None:
         """Make the sphere's coordinates and dimension."""
@@ -95,11 +101,12 @@ class Cylinder:
     """The closed cylinder of ``radius`` and ``length`` about its z axis, centred on its origin."""
 
     name: str
-    x: sp.Dummy = field(init=False)
-    y: sp.Dummy = field(init=False)
-    z: sp.Dummy = field(init=False)
-    radius: sp.Dummy = field(init=False)
-    length: sp.Dummy = field(init=False)
+    id: str = field(default_factory=new_id)
+    x: sp.Symbol = field(init=False)
+    y: sp.Symbol = field(init=False)
+    z: sp.Symbol = field(init=False)
+    radius: sp.Symbol = field(init=False)
+    length: sp.Symbol = field(init=False)
 
     def __post_init__(self) -> None:
         """Make the cylinder's coordinates and dimensions."""
@@ -125,12 +132,13 @@ class Frustum:
     """
 
     name: str
-    x: sp.Dummy = field(init=False)
-    y: sp.Dummy = field(init=False)
-    z: sp.Dummy = field(init=False)
-    bottom_radius: sp.Dummy = field(init=False)
-    top_radius: sp.Dummy = field(init=False)
-    length: sp.Dummy = field(init=False)
+    id: str = field(default_factory=new_id)
+    x: sp.Symbol = field(init=False)
+    y: sp.Symbol = field(init=False)
+    z: sp.Symbol = field(init=False)
+    bottom_radius: sp.Symbol = field(init=False)
+    top_radius: sp.Symbol = field(init=False)
+    length: sp.Symbol = field(init=False)
 
     def __post_init__(self) -> None:
         """Make the frustum's coordinates and dimensions."""
@@ -164,9 +172,10 @@ class HalfSpace:
     """
 
     name: str
-    x: sp.Dummy = field(init=False)
-    y: sp.Dummy = field(init=False)
-    z: sp.Dummy = field(init=False)
+    id: str = field(default_factory=new_id)
+    x: sp.Symbol = field(init=False)
+    y: sp.Symbol = field(init=False)
+    z: sp.Symbol = field(init=False)
 
     def __post_init__(self) -> None:
         """Make the half-space's coordinates."""
@@ -193,9 +202,10 @@ class Empty:
     """
 
     name: str
-    x: sp.Dummy = field(init=False)
-    y: sp.Dummy = field(init=False)
-    z: sp.Dummy = field(init=False)
+    id: str = field(default_factory=new_id)
+    x: sp.Symbol = field(init=False)
+    y: sp.Symbol = field(init=False)
+    z: sp.Symbol = field(init=False)
 
     def __post_init__(self) -> None:
         """Make the empty region's coordinates, which no point satisfies."""
@@ -242,11 +252,12 @@ def _make(primitive: Primitive, *dimensions: str) -> None:
     Raises
     ------
     ValueError
-        When the primitive has no name to label its symbols with.
+        When the primitive has no name to label its symbols with, or its id is not an id.
     """
     if not primitive.name:
         raise ValueError("a primitive needs a name to label its symbols")
+    check_id(primitive.id)
     for coordinate in ("x", "y", "z"):
-        object.__setattr__(primitive, coordinate, sp.Dummy(f"{primitive.name}.{coordinate}", real=True))
+        object.__setattr__(primitive, coordinate, owned(primitive.name, primitive.id, coordinate, positive=False))
     for dimension in dimensions:
-        object.__setattr__(primitive, dimension, sp.Dummy(f"{primitive.name}.{dimension}", positive=True))
+        object.__setattr__(primitive, dimension, owned(primitive.name, primitive.id, dimension, positive=True))
