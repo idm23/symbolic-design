@@ -35,10 +35,10 @@ def test_a_primitive_made_again_with_its_id_has_the_same_symbols() -> None:
     assert again.closed_inside == first.closed_inside
 
 
-@pytest.mark.parametrize("made_id", ["", "3f2a9c1e", "3F2A9C1E5B7D", "3f2a9c1e5b7g", "3f2a9c1e5b7d0"])
-def test_an_id_is_twelve_lowercase_hexadecimal_digits(made_id: str) -> None:
+@pytest.mark.parametrize("made_id", ["", "3f2a9c1", "3F2A9C1E", "3f2a9c1g", "3f2a9c1e5"])
+def test_an_id_is_eight_lowercase_hexadecimal_digits(made_id: str) -> None:
     """Too short, upper case, not hexadecimal, or too long: none is an id."""
-    with pytest.raises(ValueError, match="an id is 12 lowercase hexadecimal digits"):
+    with pytest.raises(ValueError, match="an id is 8 lowercase hexadecimal digits"):
         Box("block", made_id)
 
 

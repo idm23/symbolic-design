@@ -166,7 +166,7 @@ def test_sizes_can_be_given_by_relations() -> None:
 def test_every_size_needs_a_value() -> None:
     """Sizes left without values are named."""
     rod = Cylinder("rod")
-    with pytest.raises(ValueError, match=r"to draw rod, give values for rod\.length#[0-9a-f]{12}$"):
+    with pytest.raises(ValueError, match=r"to draw rod, give values for rod\.length#[0-9a-f]{8}$"):
         mesh(rod, {rod.radius: 1})
 
 
@@ -174,7 +174,7 @@ def test_every_symbol_in_the_frame_needs_a_value() -> None:
     """Symbols left in the frame are named with the sizes left."""
     theta = sp.Symbol("theta", real=True)
     rod = Cylinder("rod")
-    with pytest.raises(ValueError, match=r"to draw rod, give values for rod\.length#[0-9a-f]{12}, theta$"):
+    with pytest.raises(ValueError, match=r"to draw rod, give values for rod\.length#[0-9a-f]{8}, theta$"):
         mesh(rod, {rod.radius: 1}, frame=Frame(rotation=RowsRotation(sp.rot_axis3(theta))).matrix)
 
 

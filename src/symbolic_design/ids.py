@@ -2,33 +2,34 @@
 
 A region or a joint makes symbols: a primitive its coordinates and
 dimensions, a joint its variable. Each is a SymPy ``Symbol`` named by what
-made it, what it is, and the maker's id, ``pin.radius#3f2a9c1e5b7d``, and is
+made it, what it is, and the maker's id, ``pin.radius#3f2a9c1e``, and is
 real, or positive for a size. Two SymPy symbols of the same name and the same
 sign are one symbol, so a region made again with its id, as one read back
 from a file is, has the very symbols it had; and since every region and
 joint is given an id of its own when it is made, no two share a symbol by
 accident, even when they are named alike.
 
-An id is :data:`ID_LENGTH` random hexadecimal digits. Two of them alike
-would make two primitives of the same name share their sizes; among 2,000
-primitives, the chance of that is about one in a hundred million, and only
-if they are also named alike.
+An id is the first group of a random UUID (version 4): eight hexadecimal
+digits. Two ids alike only matter for two regions or joints that are also
+named alike, whose symbols they would then share; among twenty named alike,
+the chance of that is about one in twenty million.
 """
 
 import re
-import secrets
+import uuid
 
 import sympy as sp
 
-#: How many hexadecimal digits an id has.
-ID_LENGTH = 12
+#: How many hexadecimal digits an id has: those of a UUID's first group.
+ID_LENGTH = 8
 
 _ID = re.compile(f"[0-9a-f]{{{ID_LENGTH}}}")
 
 
 def new_id() -> str:
-    """A new random id, of :data:`ID_LENGTH` lowercase hexadecimal digits."""
-    return secrets.token_hex(ID_LENGTH // 2)
+    """A new random id: the first group of a version 4 UUID, eight lowercase hexadecimal digits."""
+    first, _, _ = str(uuid.uuid4()).partition("-")
+    return first
 
 
 def check_id(made_id: str) -> None:

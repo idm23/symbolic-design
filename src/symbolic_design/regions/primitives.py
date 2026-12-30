@@ -13,7 +13,7 @@ symbols, and says what it is by the condition on them of being inside it
 (``closed_inside``).
 
 The name is a label for reading; what makes a primitive's symbols its own
-is its id. A dimension prints as ``pin.radius#3f2a9c1e5b7d``, and two
+is its id. A dimension prints as ``pin.radius#3f2a9c1e``, and two
 primitives named alike are still two primitives. A primitive made again
 with the same name and id, as one read back from a file is, has the same
 symbols.

@@ -47,7 +47,7 @@ _MAKERS: dict[str, Maker] = {
 
 
 def test_a_new_id_is_lowercase_hexadecimal_and_new() -> None:
-    """Twelve digits, and a hundred of them all different."""
+    """Eight digits, and a hundred of them all different."""
     ids = {new_id() for _ in range(100)}
     assert len(ids) == 100
     assert all(len(made_id) == ID_LENGTH and made_id == made_id.lower() for made_id in ids)
@@ -65,5 +65,5 @@ def test_made_again_with_its_id_it_has_the_same_symbols(make: Maker) -> None:
 @pytest.mark.parametrize("make", _MAKERS.values(), ids=_MAKERS.keys())
 def test_what_is_not_an_id_is_refused(make: Maker) -> None:
     """Upper case is not an id."""
-    with pytest.raises(ValueError, match="an id is 12 lowercase hexadecimal digits"):
-        make("3F2A9C1E5B7D")
+    with pytest.raises(ValueError, match="an id is 8 lowercase hexadecimal digits"):
+        make("3F2A9C1E")

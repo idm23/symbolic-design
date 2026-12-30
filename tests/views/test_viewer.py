@@ -103,7 +103,7 @@ def test_a_missing_value_is_named() -> None:
     ball = Sphere("ball")
     world = Assembly("world")
     world.place(ball, Frame())
-    with pytest.raises(ValueError, match=r"to draw ball, give values for ball\.radius#[0-9a-f]{12}"):
+    with pytest.raises(ValueError, match=r"to draw ball, give values for ball\.radius#[0-9a-f]{8}"):
         fragment_shader(world, {}, _GREY)
 
 

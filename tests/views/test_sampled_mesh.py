@@ -143,7 +143,7 @@ def test_every_size_of_a_combination_needs_a_value() -> None:
     second = part.second
     assert isinstance(second, Box)
     del sizes[second.depth]
-    with pytest.raises(ValueError, match=r"to draw cut, give values for slot\.depth#[0-9a-f]{12}"):
+    with pytest.raises(ValueError, match=r"to draw cut, give values for slot\.depth#[0-9a-f]{8}"):
         mesh(part, sizes)
 
 
