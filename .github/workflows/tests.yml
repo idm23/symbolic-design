@@ -56,6 +56,9 @@ jobs:
       - name: Ruff
         run: uv run ruff check .
 
+      - name: Ruff format
+        run: uv run ruff format --check .
+
       # global and nonlocal are forbidden in every repo (ruff has no rule for nonlocal).
       - name: No global or nonlocal
         run: |

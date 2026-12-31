@@ -255,7 +255,9 @@ def _sampled(part: Combination, substitution: Mapping[Replaced, Value], segments
 
 
 def _margin(
-    condition: Boolean, coordinates: tuple[sp.Symbol, sp.Symbol, sp.Symbol], grid: tuple[NDArray, NDArray, NDArray]
+    condition: Boolean,
+    coordinates: tuple[sp.Symbol, sp.Symbol, sp.Symbol],
+    grid: tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]],
 ) -> NDArray[np.float64]:
     """How far ``condition`` holds at each point of ``grid``: positive where it holds, negative where it fails.
 
@@ -287,7 +289,7 @@ def _margin(
             raise TypeError(f"only inequalities, and, or and not can be drawn, not {type(condition).__name__}")
 
 
-def _extent(part: Region, substitution: Mapping[Replaced, Value]) -> tuple[NDArray, NDArray]:
+def _extent(part: Region, substitution: Mapping[Replaced, Value]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """The least and greatest corners of a box, in ``part``'s coordinates, that holds all of it.
 
     Where the part is unbounded, so is the box: its corners are infinite along each axis the part runs on forever.
@@ -336,7 +338,9 @@ def _extent(part: Region, substitution: Mapping[Replaced, Value]) -> tuple[NDArr
             raise TypeError(f"only primitives and combinations can be drawn so far, and {part.name} is a {kind}")
 
 
-def _placed(low: NDArray, high: NDArray, frame: NDArray) -> tuple[NDArray, NDArray]:
+def _placed(
+    low: NDArray[np.float64], high: NDArray[np.float64], frame: NDArray[np.float64]
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """The least and greatest corners of a box, square to the axes, holding the box from ``low`` to ``high`` placed by
     ``frame``.
 
