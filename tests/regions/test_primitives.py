@@ -1,9 +1,11 @@
 """Boxes, spheres, cylinders, frustums and half-spaces: dimensions of their own, made again by their ids."""
 
+import json
+
 import pytest
 import sympy as sp
 
-from symbolic_design.regions.primitives import Box, Cylinder, Empty, Frustum, HalfSpace, Sphere
+from symbolic_design.regions.primitives import Box, Cylinder, Empty, Frustum, HalfSpace, Primitive, Sphere
 
 
 def test_dimensions_are_positive_symbols_of_their_own() -> None:
@@ -64,3 +66,22 @@ def test_the_empty_region_has_no_dimensions_and_holds_no_point() -> None:
     assert set(vars(nothing)) == {"name", "id", "x", "y", "z"}
     assert nothing.closed_inside == sp.false
     assert nothing.open_inside == sp.false
+
+
+@pytest.mark.parametrize("kind", [Box, Sphere, Cylinder, Frustum, HalfSpace, Empty])
+def test_a_primitive_reads_back_with_the_symbols_it_had(kind: type[Primitive]) -> None:
+    """Written as its kind, name and id, a primitive is made again with its very coordinates and dimensions."""
+    primitive = kind("part")
+    written = primitive.to_dict()
+    assert written == {"kind": written["kind"], "name": "part", "id": primitive.id}
+    again = kind.from_dict(json.loads(json.dumps(written)))
+    assert again.closed_inside == primitive.closed_inside
+    assert again.open_inside == primitive.open_inside
+
+
+def test_a_primitive_is_read_only_as_its_own_kind() -> None:
+    """A sphere's writing is no box's."""
+    with pytest.raises(ValueError, match="is not a region of kind 'box'"):
+        Box.from_dict(Sphere("ball").to_dict())
+    with pytest.raises(ValueError, match="an id is 8 lowercase hexadecimal digits"):
+        Box.from_dict({"kind": "box", "name": "block", "id": "block"})

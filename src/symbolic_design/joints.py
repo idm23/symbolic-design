@@ -18,25 +18,36 @@ origin: a joint turns its region about the region's own origin, where the
 frame puts the joint, as a URDF link's frame is its joint's. A region meant to
 swing round a point away from its centre is placed, welded, on one whose
 origin is there.
+
+A joint is written as JSON by its kind, name, id and axis, which make its
+variable again: ``{"kind": "revolute", "name": "S", "id": ..., "axis": ...}``.
+:func:`joint_from_dict` reads either joint.
 """
 
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Protocol, Self
 
 import sympy as sp
 
-from symbolic_design.directions import Axis, Direction
+from symbolic_design.directions import Axis, Direction, direction_from_dict
 from symbolic_design.frames import Frame
 from symbolic_design.ids import check_id, new_id, owned
 from symbolic_design.rotations import TurnRotation
+from symbolic_design.serialization.expressions import Json
+from symbolic_design.serialization.serializable import JsonSerializable, from_kind
 
 
-class Joint(Protocol):
+class Joint(JsonSerializable, Protocol):
     """Anything that moves a region on its parent: a rigid frame in variables of its own."""
 
     @property
     def name(self) -> str:
         """A label for reading, not an identity: two joints named alike are two joints."""
+        ...
+
+    @property
+    def variables(self) -> tuple[sp.Symbol, ...]:
+        """The joint's own variables, which a pose gives values to."""
         ...
 
     @property
@@ -71,9 +82,30 @@ class Revolute:
         object.__setattr__(self, "angle", owned(self.name, self.id, "angle", positive=False))
 
     @property
+    def variables(self) -> tuple[sp.Symbol, ...]:
+        """The angle."""
+        return (self.angle,)
+
+    @property
     def motion(self) -> sp.ImmutableMatrix:
         """The frame that turns by the angle about the axis (:class:`~symbolic_design.rotations.TurnRotation`)."""
         return Frame(rotation=TurnRotation(self.axis, self.angle)).matrix
+
+    def to_dict(self) -> dict[str, Json]:
+        """The joint's kind, name, id and axis."""
+        return _written("revolute", self.name, self.id, self.axis)
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The revolute joint ``entry`` writes, with the angle it had.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a revolute joint as :meth:`to_dict` writes one.
+        """
+        name, axis, made_id = _read("revolute", entry)
+        return cls(name, axis, made_id)
 
 
 @dataclass(frozen=True, eq=False)
@@ -98,9 +130,45 @@ class Prismatic:
         object.__setattr__(self, "displacement", owned(self.name, self.id, "displacement", positive=False))
 
     @property
+    def variables(self) -> tuple[sp.Symbol, ...]:
+        """The displacement."""
+        return (self.displacement,)
+
+    @property
     def motion(self) -> sp.ImmutableMatrix:
         """The frame that moves by the displacement along the axis, turning nothing."""
         return Frame(translation=[self.displacement * component for component in self.axis.unit]).matrix
+
+    def to_dict(self) -> dict[str, Json]:
+        """The joint's kind, name, id and axis."""
+        return _written("prismatic", self.name, self.id, self.axis)
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The prismatic joint ``entry`` writes, with the displacement it had.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a prismatic joint as :meth:`to_dict` writes one.
+        """
+        name, axis, made_id = _read("prismatic", entry)
+        return cls(name, axis, made_id)
+
+
+#: The joints the package provides, by the kinds they are written as.
+JOINTS: dict[str, type[Joint]] = {"revolute": Revolute, "prismatic": Prismatic}
+
+
+def joint_from_dict(entry: Json) -> Joint:
+    """The joint ``entry`` writes, of whichever kind of :data:`JOINTS` it names, with the variable it had.
+
+    Raises
+    ------
+    ValueError
+        When ``entry`` is not a joint of one of those kinds.
+    """
+    return from_kind(entry, JOINTS, "a joint")
 
 
 def _named(name: str) -> None:
@@ -113,3 +181,25 @@ def _named(name: str) -> None:
     """
     if not name:
         raise ValueError("a joint needs a name to label its variable")
+
+
+def _written(kind: str, name: str, made_id: str, axis: Direction) -> dict[str, Json]:
+    """A joint of ``kind`` as JSON."""
+    return {"kind": kind, "name": name, "id": made_id, "axis": axis.to_dict()}
+
+
+def _read(kind: str, entry: Json) -> tuple[str, Direction, str]:
+    """The name, axis and id of the joint of ``kind`` ``entry`` writes.
+
+    Raises
+    ------
+    ValueError
+        When ``entry`` is not a joint of ``kind`` as :func:`_written` writes one.
+    """
+    match entry:
+        case {"kind": str(written_kind), "name": str(name), "id": str(made_id), "axis": axis} if (
+            written_kind == kind and len(entry) == 4
+        ):
+            return name, direction_from_dict(axis), made_id
+        case _:
+            raise ValueError(f"{entry!r} is not a joint of kind {kind!r}: its kind, name, id and axis")

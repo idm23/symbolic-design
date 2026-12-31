@@ -14,22 +14,29 @@ same thing, its ``unit`` vector, exact:
 Numbers may be expressions, so a direction may turn with a design's symbols.
 Floats are read as the decimals they print as, so ``UnitVector(0.6, 0.8, 0)``
 is exactly a unit vector and ``UnitVector(0.7071, 0.7071, 0)`` is not.
+
+A direction is written as JSON in the form it was stated in, its kind and
+its numbers: ``{"kind": "normalized", "components": ["1", "1", "0"]}``, not
+the square roots of its unit vector. :func:`direction_from_dict` reads any
+of the forms above.
 """
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Protocol
+from typing import Protocol, Self
 
 import sympy as sp
 
 from symbolic_design.exact import Value, as_expression
+from symbolic_design.serialization.expressions import Json, read, written
+from symbolic_design.serialization.serializable import JsonSerializable, from_kind
 
 #: The components of a vector, exact.
 Components = tuple[sp.Expr, sp.Expr, sp.Expr]
 
 
-class Direction(Protocol):
-    """A direction in space, however it is stated."""
+class Direction(JsonSerializable, Protocol):
+    """A direction in space, however it is stated, and written as it was stated."""
 
     @property
     def unit(self) -> Components:
@@ -58,6 +65,25 @@ class Axis(Enum):
         x, y, z = self.value
         return Axis((-x, -y, -z))
 
+    def to_dict(self) -> dict[str, Json]:
+        """The axis by its name: ``{"kind": "axis", "axis": "minus_z"}``."""
+        return {"kind": "axis", "axis": self.name.lower()}
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The axis ``entry`` names.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` does not name an axis as :meth:`to_dict` does.
+        """
+        match entry:
+            case {"kind": "axis", "axis": str(name)} if len(entry) == 2 and name.upper() in cls.__members__:
+                return cls[name.upper()]
+            case _:
+                raise ValueError(f"{entry!r} is not an axis, such as {{'kind': 'axis', 'axis': 'minus_z'}}")
+
 
 @dataclass(frozen=True)
 class UnitVector:
@@ -83,6 +109,22 @@ class UnitVector:
     def unit(self) -> Components:
         """The components, exact."""
         return as_expression(self.x), as_expression(self.y), as_expression(self.z)
+
+    def to_dict(self) -> dict[str, Json]:
+        """The components: ``{"kind": "unit_vector", "components": [...]}``."""
+        return {"kind": "unit_vector", "components": _written_components(self.x, self.y, self.z)}
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The unit vector ``entry`` writes.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a unit vector as :meth:`to_dict` writes one,
+            or its components are not exactly a unit vector.
+        """
+        return cls(*_read_components("unit_vector", entry))
 
 
 @dataclass(frozen=True)
@@ -112,6 +154,21 @@ class Normalized:
         length = sp.sqrt(x**2 + y**2 + z**2)
         return x / length, y / length, z / length
 
+    def to_dict(self) -> dict[str, Json]:
+        """The vector, not divided by its length: ``{"kind": "normalized", "components": [...]}``."""
+        return {"kind": "normalized", "components": _written_components(self.x, self.y, self.z)}
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The direction of the vector ``entry`` writes.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a vector as :meth:`to_dict` writes one, or the vector is zero.
+        """
+        return cls(*_read_components("normalized", entry))
+
 
 @dataclass(frozen=True)
 class Spherical:
@@ -129,3 +186,63 @@ class Spherical:
         """The direction's components, in the sines and cosines of its angles."""
         azimuth, polar = as_expression(self.azimuth), as_expression(self.polar)
         return sp.cos(azimuth) * sp.sin(polar), sp.sin(azimuth) * sp.sin(polar), sp.cos(polar)
+
+    def to_dict(self) -> dict[str, Json]:
+        """The two angles: ``{"kind": "spherical", "azimuth": ..., "polar": ...}``."""
+        azimuth, polar = written(as_expression(self.azimuth)), written(as_expression(self.polar))
+        return {"kind": "spherical", "azimuth": azimuth, "polar": polar}
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The direction at the angles ``entry`` writes.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a direction by angles as :meth:`to_dict` writes one.
+        """
+        match entry:
+            case {"kind": "spherical", "azimuth": azimuth, "polar": polar} if len(entry) == 3:
+                return cls(read(azimuth), read(polar))
+            case _:
+                raise ValueError(f"{entry!r} is not a direction by an azimuth and a polar angle")
+
+
+#: The forms of direction the package provides, by the kinds they are written as.
+DIRECTIONS: dict[str, type[Direction]] = {
+    "axis": Axis,
+    "unit_vector": UnitVector,
+    "normalized": Normalized,
+    "spherical": Spherical,
+}
+
+
+def direction_from_dict(entry: Json) -> Direction:
+    """The direction ``entry`` writes, in whichever form of :data:`DIRECTIONS` it names.
+
+    Raises
+    ------
+    ValueError
+        When ``entry`` is not a direction in one of those forms.
+    """
+    return from_kind(entry, DIRECTIONS, "a direction")
+
+
+def _written_components(*components: Value) -> list[Json]:
+    """Three components, written."""
+    return [written(as_expression(component)) for component in components]
+
+
+def _read_components(kind: str, entry: Json) -> Components:
+    """The three components of the direction of ``kind`` that ``entry`` writes.
+
+    Raises
+    ------
+    ValueError
+        When ``entry`` is not of ``kind``, or does not write three components.
+    """
+    match entry:
+        case {"kind": str(written_kind), "components": [x, y, z]} if written_kind == kind and len(entry) == 2:
+            return read(x), read(y), read(z)
+        case _:
+            raise ValueError(f"{entry!r} is not a direction of kind {kind!r}: its three components")

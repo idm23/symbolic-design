@@ -37,17 +37,27 @@ out, and only on boundary the two regions share: where their surfaces
 coincide, as a flush cut's do, or touch. Everything about volume is answered
 exactly by them, such as whether two regions interfere; a question decided on
 a surface, such as whether two regions touch, may not be.
+
+A combination is written as JSON with the two regions it combines written
+inside it, and the frame placing the second, unless it is the identity:
+``{"kind": "combination", "name": ..., "id": ..., "operation": "difference",
+"first": {...}, "second": {...}, "frame": {...}}``. :func:`region_from_dict`
+reads it, and any region of a kind the package provides (:data:`REGIONS`).
 """
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
+from typing import Self
 
 import sympy as sp
 from sympy.logic.boolalg import Boolean, to_nnf
 
 from symbolic_design.frames import IDENTITY, Frame, into_frame
 from symbolic_design.ids import check_id, new_id, owned
+from symbolic_design.regions.primitives import Box, Cylinder, Empty, Frustum, HalfSpace, Sphere
 from symbolic_design.regions.region import Region
+from symbolic_design.serialization.expressions import Json
+from symbolic_design.serialization.serializable import from_kind
 from symbolic_design.substitution import substitute
 
 
@@ -120,6 +130,48 @@ class Combination:
             case Operation.DIFFERENCE:
                 return sp.And(self._first(self.first.open_inside), _negated(self._second(self.second.closed_inside)))
 
+    def to_dict(self) -> dict[str, Json]:
+        """The combination, the regions it combines written inside it, and its frame unless it is the identity."""
+        written: dict[str, Json] = {
+            "kind": "combination",
+            "name": self.name,
+            "id": self.id,
+            "operation": self.operation.name.lower(),
+            "first": self.first.to_dict(),
+            "second": self.second.to_dict(),
+        }
+        if self.frame != IDENTITY:
+            written["frame"] = self.frame.to_dict()
+        return written
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The combination ``entry`` writes, and the regions it combines, each with the symbols it had.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a combination as :meth:`to_dict` writes one,
+            or a region it combines is of a kind the package does not provide.
+        """
+        match entry:
+            case {
+                "kind": "combination",
+                "name": str(name),
+                "id": str(made_id),
+                "operation": str(operation),
+                "first": first,
+                "second": second,
+                **rest,
+            } if operation.upper() in Operation.__members__ and set(rest) <= {"frame"}:
+                frame = Frame.from_dict(rest["frame"]) if "frame" in rest else IDENTITY
+                operated = Operation[operation.upper()]
+                return cls(name, operated, region_from_dict(first), region_from_dict(second), frame, made_id)
+            case _:
+                raise ValueError(
+                    f"{entry!r} is not a combination of two regions by a union, intersection or difference"
+                )
+
     def _first(self, condition: Boolean) -> Boolean:
         """``condition``, on the first region's coordinates, in the combination's: the same point."""
         first = self.first
@@ -137,3 +189,26 @@ def _negated(condition: Boolean) -> Boolean:
     negated = to_nnf(sp.Not(condition), simplify=False)
     assert isinstance(negated, Boolean)
     return negated
+
+
+#: The kinds of region the package provides, by the kinds they are written as.
+REGIONS: dict[str, type[Region]] = {
+    "box": Box,
+    "sphere": Sphere,
+    "cylinder": Cylinder,
+    "frustum": Frustum,
+    "half_space": HalfSpace,
+    "empty": Empty,
+    "combination": Combination,
+}
+
+
+def region_from_dict(entry: Json) -> Region:
+    """The region ``entry`` writes, of whichever kind of :data:`REGIONS` it names, with the symbols it had.
+
+    Raises
+    ------
+    ValueError
+        When ``entry`` is not a region of one of those kinds.
+    """
+    return from_kind(entry, REGIONS, "a region")

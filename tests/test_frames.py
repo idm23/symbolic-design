@@ -1,5 +1,6 @@
 """Frames: a rotation and a translation, kept as stated, checked where they could fail, undone exactly."""
 
+import json
 import random
 
 import pytest
@@ -8,6 +9,7 @@ import sympy as sp
 from symbolic_design.directions import Axis, Normalized
 from symbolic_design.frames import IDENTITY, Frame, as_frame, into_frame
 from symbolic_design.rotations import OntoRotation, RowsRotation, TurnRotation
+from symbolic_design.serialization.expressions import Json
 
 THETA = sp.Symbol("theta", real=True)
 X, Y, Z = sp.symbols("x y z", real=True)
@@ -105,3 +107,39 @@ def test_as_frame_reads_floats_exactly() -> None:
     frame = as_frame(matrix)
     assert frame[0, 3] == sp.Rational(1, 10)
     assert frame[0, 0] == sp.Rational(3, 5)
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        IDENTITY,
+        Frame((1, THETA, sp.Rational(-1, 2))),
+        Frame(rotation=OntoRotation(Normalized(1, 2, 2))),
+        Frame((0, 0, sp.sqrt(2)), TurnRotation(Axis.X, THETA)),
+    ],
+    ids=["identity", "translation", "rotation", "both"],
+)
+def test_a_frame_reads_back_as_it_was_stated(frame: Frame) -> None:
+    """Written as JSON and read, a frame is the same translation and the same rotation, in its form."""
+    assert Frame.from_dict(json.loads(json.dumps(frame.to_dict()))) == frame
+
+
+def test_what_a_frame_does_not_do_is_not_written() -> None:
+    """The identity is an empty object; a frame that only moves has no rotation."""
+    assert IDENTITY.to_dict() == {}
+    assert Frame((0, 0, 1)).to_dict() == {"translation": ["0", "0", "1"]}
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        ({"translation": ["1", "2"]}, "is not a translation of three entries"),
+        ({"turn": {"kind": "axis", "axis": "z"}}, "is not a frame"),
+        (["0", "0", "0"], "is not a frame"),
+    ],
+    ids=["two entries", "unknown field", "not an object"],
+)
+def test_what_is_not_a_frame_is_refused(entry: Json, message: str) -> None:
+    """A frame is an object of a translation of three entries and a rotation, and nothing else."""
+    with pytest.raises(ValueError, match=message):
+        Frame.from_dict(entry)

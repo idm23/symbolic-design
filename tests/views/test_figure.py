@@ -1,6 +1,7 @@
 """Plotly figures of assemblies: one coloured, named surface a part, where the assembly places it, to one scale."""
 
 from dataclasses import dataclass, field
+from typing import Self
 
 import numpy as np
 import plotly.graph_objects as go
@@ -10,8 +11,10 @@ from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
 from symbolic_design.frames import IDENTITY, Frame
+from symbolic_design.ids import new_id
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
+from symbolic_design.serialization.expressions import Json
 from symbolic_design.views.figure import figure
 
 
@@ -20,6 +23,7 @@ class _Everywhere:
     """A region that is neither a primitive nor a combination: all of space."""
 
     name: str
+    id: str = field(default_factory=new_id)
     x: sp.Dummy = field(default_factory=lambda: sp.Dummy("everywhere.x", real=True))
     y: sp.Dummy = field(default_factory=lambda: sp.Dummy("everywhere.y", real=True))
     z: sp.Dummy = field(default_factory=lambda: sp.Dummy("everywhere.z", real=True))
@@ -33,6 +37,19 @@ class _Everywhere:
     def open_inside(self) -> Boolean:
         """Always."""
         return sp.true
+
+    def to_dict(self) -> dict[str, Json]:
+        """Its kind, name and id."""
+        return {"kind": "everywhere", "name": self.name, "id": self.id}
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The all of space ``entry`` writes."""
+        match entry:
+            case {"kind": "everywhere", "name": str(name), "id": str(made_id)}:
+                return cls(name, made_id)
+            case _:
+                raise ValueError(f"{entry!r} is not all of space")
 
 
 def test_each_part_is_one_named_surface_where_the_assembly_places_it() -> None:

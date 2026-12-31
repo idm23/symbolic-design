@@ -1,6 +1,8 @@
 """Joints: variables of their own, and the rigid motions they make about and along any direction."""
 
+import json
 from dataclasses import dataclass, field
+from typing import Self
 
 import pytest
 import sympy as sp
@@ -8,9 +10,10 @@ import sympy as sp
 from symbolic_design.assembly import Assembly
 from symbolic_design.directions import Axis, Direction, Normalized, Spherical, UnitVector
 from symbolic_design.frames import IDENTITY, Frame
-from symbolic_design.joints import Joint, Prismatic, Revolute
+from symbolic_design.joints import Joint, Prismatic, Revolute, joint_from_dict
 from symbolic_design.regions.primitives import Sphere
 from symbolic_design.rotations import TurnRotation
+from symbolic_design.serialization.expressions import Json, read, written
 from symbolic_design.substitution import substitute
 
 #: Directions in every form: the coordinate axes both ways, rational components, and ones with roots and sines.
@@ -34,9 +37,27 @@ class _Screw:
     angle: sp.Dummy = field(default_factory=lambda: sp.Dummy("screw.angle", real=True))
 
     @property
+    def variables(self) -> tuple[sp.Symbol, ...]:
+        """The angle, which the rise goes with."""
+        return (self.angle,)
+
+    @property
     def motion(self) -> sp.ImmutableMatrix:
         """The turn and the rise together."""
         return Frame(translation=(0, 0, self.pitch * self.angle), rotation=TurnRotation(Axis.Z, self.angle)).matrix
+
+    def to_dict(self) -> dict[str, Json]:
+        """Its kind, name and pitch."""
+        return {"kind": "screw", "name": self.name, "pitch": written(self.pitch)}
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The screw ``entry`` writes."""
+        match entry:
+            case {"kind": "screw", "name": str(name), "pitch": pitch}:
+                return cls(name, read(pitch))
+            case _:
+                raise ValueError(f"{entry!r} is not a screw")
 
 
 @dataclass(frozen=True, eq=False)
@@ -46,9 +67,27 @@ class _Stretch:
     name: str
 
     @property
+    def variables(self) -> tuple[sp.Symbol, ...]:
+        """None."""
+        return ()
+
+    @property
     def motion(self) -> sp.ImmutableMatrix:
         """A scaling, which is not rigid."""
         return sp.ImmutableMatrix(sp.diag(1, 1, 2, 1))
+
+    def to_dict(self) -> dict[str, Json]:
+        """Its kind and name."""
+        return {"kind": "stretch", "name": self.name}
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The stretch ``entry`` writes."""
+        match entry:
+            case {"kind": "stretch", "name": str(name)}:
+                return cls(name)
+            case _:
+                raise ValueError(f"{entry!r} is not a stretch")
 
 
 def _column(direction: Direction) -> sp.Matrix:
@@ -137,3 +176,24 @@ def test_a_joint_needs_a_name() -> None:
     """Without a name its variable would have no label."""
     with pytest.raises(ValueError, match="needs a name"):
         Revolute("")
+
+
+@pytest.mark.parametrize(
+    "joint", [Revolute("S", Normalized(1, 1, 0)), Prismatic("rail", -Axis.Y)], ids=["turn", "slide"]
+)
+def test_a_joint_reads_back_with_the_variable_it_had(joint: Revolute | Prismatic) -> None:
+    """Written as its kind, name, id and axis, a joint is made again with its very variable and motion."""
+    again = joint_from_dict(json.loads(json.dumps(joint.to_dict())))
+    assert type(again) is type(joint)
+    assert again.variables == joint.variables
+    assert again.motion == joint.motion
+
+
+def test_only_the_joints_the_package_provides_are_read() -> None:
+    """A joint of one's own writes itself, and is read by its own ``from_dict``, not as one of the package's."""
+    screw = _Screw("screw", sp.Rational(1, 2))
+    assert _Screw.from_dict(screw.to_dict()).pitch == screw.pitch
+    with pytest.raises(ValueError, match="is not a joint: its kind is none of revolute, prismatic"):
+        joint_from_dict(screw.to_dict())
+    with pytest.raises(ValueError, match="is not a joint of kind 'revolute'"):
+        joint_from_dict({"kind": "revolute", "name": "S"})

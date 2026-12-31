@@ -7,9 +7,9 @@ from symbolic_design.serialization.layout import WIDTH, laid_out
 
 
 def test_what_fits_on_a_line_stays_on_it() -> None:
-    """A short object is one line, its keys sorted."""
-    assert laid_out({"b": ["0", "0", "1"], "a": {"symbol": "pin.radius"}}) == (
-        '{"a": {"symbol": "pin.radius"}, "b": ["0", "0", "1"]}\n'
+    """A short object is one line, its keys in the order they were given."""
+    assert (
+        laid_out({"b": ["0", "0", "1"], "a": {"real": "pin.x"}}) == '{"b": ["0", "0", "1"], "a": {"real": "pin.x"}}\n'
     )
 
 

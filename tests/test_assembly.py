@@ -1,5 +1,6 @@
 """Assemblies: regions placed by frames and joints on each other, composed down to the assembly's own coordinates."""
 
+import json
 import random
 from collections.abc import Sequence
 from fractions import Fraction
@@ -8,13 +9,14 @@ import pytest
 import sympy as sp
 
 from symbolic_design.assembly import Assembly, Edge
-from symbolic_design.directions import Axis
+from symbolic_design.directions import Axis, Normalized
 from symbolic_design.exact import Value
 from symbolic_design.frames import IDENTITY, Frame
 from symbolic_design.joints import Prismatic, Revolute
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
 from symbolic_design.regions.region import Region
-from symbolic_design.rotations import RowsRotation
+from symbolic_design.rotations import RowsRotation, TurnRotation
+from symbolic_design.serialization.expressions import Json
 from symbolic_design.substitution import substitute
 
 #: Exact rotations about z with rational entries, from Pythagorean triples, so that random frames stay rational.
@@ -198,3 +200,61 @@ def test_an_assembly_needs_a_name() -> None:
     """Without a name its coordinates would have no label."""
     with pytest.raises(ValueError, match="needs a name"):
         Assembly("")
+
+
+def _robot() -> Assembly:
+    """A post on the ground, an arm turned on it, a slider along the arm, and a ball on that."""
+    world = Assembly("world")
+    post, arm, slider, ball = Box("post"), Box("arm"), Box("slider"), Sphere("ball")
+    world.place(post, Frame((0, 0, post.height / 2)))
+    on_post = Frame((0, 0, post.height / 2), TurnRotation(Axis.X, sp.pi / 2))
+    world.place(arm, on_post, on=post, joint=Revolute("turn", -Axis.Y))
+    world.place(slider, Frame((arm.width / 2, 0, 0)), on=arm, joint=Prismatic("slide", Normalized(1, 0, 1)))
+    world.place(ball, IDENTITY, on=slider)
+    return world
+
+
+def test_an_assembly_reads_back_with_its_frames_and_joints() -> None:
+    """Every region is placed again on the same parent, by the same frame and joint, in the same symbols."""
+    world = _robot()
+    again = Assembly.from_dict(json.loads(json.dumps(world.to_dict())))
+    assert again.to_dict() == world.to_dict()
+    assert (again.x, again.y, again.z) == (world.x, world.y, world.z)
+    for before, after in zip(world.regions, again.regions, strict=True):
+        assert again.frame(after) == world.frame(before)
+        assert again.closed_inside(after) == world.closed_inside(before)
+    assert [joint.variables for joint in again.joints] == [joint.variables for joint in world.joints]
+
+
+def test_an_edge_names_the_region_it_is_on_by_its_id() -> None:
+    """The first edge is on the assembly, so names nothing; the others name their parents' ids."""
+    world = _robot()
+    edges = world.to_dict()["edges"]
+    assert isinstance(edges, list)
+    assert [edge.get("on") for edge in edges if isinstance(edge, dict)] == [
+        None,
+        *(edge.parent.id for edge in world.edges[1:] if not isinstance(edge.parent, Assembly)),
+    ]
+
+
+def test_no_two_regions_placed_share_an_id() -> None:
+    """An edge names its parent by its id, so two regions of one id cannot both be placed."""
+    world = Assembly("world")
+    world.place(Box("block", id="3f2a9c1e"), IDENTITY)
+    with pytest.raises(ValueError, match="a region with ball's id, 3f2a9c1e, is already placed in world"):
+        world.place(Sphere("ball", id="3f2a9c1e"), IDENTITY)
+
+
+@pytest.mark.parametrize(
+    ("edge", "message"),
+    [
+        ({"child": Box("block").to_dict(), "on": "0badf00d"}, "is on '0badf00d', which is no region placed before it"),
+        ({"child": Box("block").to_dict(), "weld": True}, "is not an edge"),
+        ({"child": Box("block").to_dict(), "joint": {"kind": "screw"}}, "is not a joint"),
+    ],
+    ids=["unknown parent", "unknown field", "unknown joint"],
+)
+def test_what_is_not_an_assembly_is_refused(edge: Json, message: str) -> None:
+    """Every edge is a child, on the assembly or a region placed before, by a frame and a joint it may have."""
+    with pytest.raises(ValueError, match=message):
+        Assembly.from_dict({"kind": "assembly", "name": "world", "id": "3f2a9c1e", "edges": [edge]})

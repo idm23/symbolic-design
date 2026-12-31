@@ -2,7 +2,10 @@
 
 A translation of three numbers, or a symbol, fits on a line and is written
 there; a region's frame, or the list of regions, does not, and is opened out.
-Keys are sorted, so the same JSON is always laid out the same way.
+Keys are kept in the order they were given, which is the order a reader
+wants them in: what a thing is and its name before what it holds. Each
+``to_dict`` gives its keys in an order of its own, always the same, so the
+same thing is always laid out the same way.
 """
 
 import json
@@ -22,7 +25,7 @@ def laid_out(value: Json) -> str:
 
 def _laid_out(value: Json, indent: int, column: int) -> str:
     """``value`` laid out from ``column``, its entries, if opened, at ``indent`` past the line's start."""
-    flat = json.dumps(value, sort_keys=True, separators=(", ", ": "))
+    flat = json.dumps(value, separators=(", ", ": "))
     if column + len(flat) <= WIDTH or not value or not isinstance(value, list | dict):
         return flat
     inner = indent + INDENT
@@ -30,7 +33,7 @@ def _laid_out(value: Json, indent: int, column: int) -> str:
         entries = [" " * inner + _laid_out(entry, inner, inner) for entry in value]
         return "[\n" + ",\n".join(entries) + "\n" + " " * indent + "]"
     entries = []
-    for key in sorted(value):
+    for key in value:
         lead = " " * inner + json.dumps(key) + ": "
         entries.append(lead + _laid_out(value[key], inner, len(lead)))
     return "{\n" + ",\n".join(entries) + "\n" + " " * indent + "}"
