@@ -1,0 +1,52 @@
+{
+  "format": "symbolic-design design",
+  "version": 1,
+  "root": {
+    "kind": "assembly",
+    "name": "world",
+    "id": "0b070000",
+    "edges": [
+      {
+        "child": {"kind": "box", "name": "post", "id": "0b070001"},
+        "frame": {"translation": ["0", "0", {"mul": ["1/2", {"positive": "post.height#0b070001"}]}]}
+      },
+      {
+        "child": {"kind": "box", "name": "arm", "id": "0b070002"},
+        "on": "0b070001",
+        "frame": {
+          "translation": ["0", "0", {"mul": ["1/2", {"positive": "post.height#0b070001"}]}],
+          "rotation": {
+            "kind": "turn",
+            "axis": {"kind": "axis", "axis": "x"},
+            "angle": {"mul": ["1/2", {"constant": "pi"}]}
+          }
+        },
+        "joint": {
+          "kind": "revolute",
+          "name": "turn",
+          "id": "0b070005",
+          "axis": {"kind": "axis", "axis": "minus_y"}
+        }
+      },
+      {
+        "child": {"kind": "box", "name": "slider", "id": "0b070003"},
+        "on": "0b070002",
+        "frame": {"translation": [{"mul": ["1/2", {"positive": "arm.width#0b070002"}]}, "0", "0"]},
+        "joint": {
+          "kind": "prismatic",
+          "name": "slide",
+          "id": "0b070006",
+          "axis": {"kind": "normalized", "components": ["1", "0", "1"]}
+        }
+      },
+      {
+        "child": {"kind": "sphere", "name": "ball", "id": "0b070004"},
+        "on": "0b070003",
+        "frame": {"translation": ["0", "0", {"positive": "mount"}]}
+      }
+    ]
+  },
+  "relations": [
+    [{"positive": "ball.radius#0b070004"}, {"mul": ["1/2", {"positive": "arm.depth#0b070002"}]}]
+  ]
+}

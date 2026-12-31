@@ -1,0 +1,51 @@
+{
+  "format": "symbolic-design design",
+  "version": 1,
+  "root": {
+    "kind": "combination",
+    "name": "cut",
+    "id": "11ce0006",
+    "operation": "difference",
+    "first": {
+      "kind": "combination",
+      "name": "capped",
+      "id": "11ce0004",
+      "operation": "union",
+      "first": {
+        "kind": "combination",
+        "name": "pinned",
+        "id": "11ce0003",
+        "operation": "difference",
+        "first": {"kind": "cylinder", "name": "pole", "id": "11ce0000"},
+        "second": {"kind": "cylinder", "name": "pin", "id": "11ce0001"},
+        "frame": {
+          "translation": [
+            "0",
+            "0",
+            {
+              "add": [
+                {"mul": ["-1", {"positive": "pin.radius#11ce0001"}]},
+                {"mul": ["1/2", {"positive": "pole.length#11ce0000"}]}
+              ]
+            }
+          ],
+          "rotation": {"kind": "onto", "direction": {"kind": "axis", "axis": "x"}}
+        }
+      },
+      "second": {"kind": "frustum", "name": "cap", "id": "11ce0002"},
+      "frame": {"translation": ["0", "0", {"mul": ["1/2", {"positive": "pole.length#11ce0000"}]}]}
+    },
+    "second": {"kind": "half_space", "name": "floor", "id": "11ce0005"},
+    "frame": {
+      "translation": ["0", "0", {"mul": ["-1", {"positive": "mount"}]}],
+      "rotation": {"kind": "onto", "direction": {"kind": "axis", "axis": "minus_z"}}
+    }
+  },
+  "relations": [
+    [{"positive": "pin.radius#11ce0001"}, {"mul": ["1/3", {"positive": "mount"}]}],
+    [
+      {"positive": "cap.top_radius#11ce0002"},
+      {"mul": ["1/2", {"positive": "pole.radius#11ce0000"}]}
+    ]
+  ]
+}
