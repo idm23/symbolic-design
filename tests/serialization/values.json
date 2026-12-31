@@ -1,0 +1,6 @@
+{
+  "format": "symbolic-design values",
+  "version": 1,
+  "design": "c28ba2f1c9b96f47250f869d9d6d936cd57057f6a732300102f091bf85277856",
+  "values": {"pole.radius#9013e000": "1/10", "pole.length#9013e000": "3/2", "mount": "2"}
+}
