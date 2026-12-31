@@ -1,10 +1,21 @@
 """Rotations: every form gives an exact rotation, the one it says, and rows that are not one are refused."""
 
+import json
+
 import pytest
 import sympy as sp
 
 from symbolic_design.directions import Axis, Direction, Normalized, Spherical, UnitVector
-from symbolic_design.rotations import NO_ROTATION, ComposedRotation, OntoRotation, Rotation, RowsRotation, TurnRotation
+from symbolic_design.rotations import (
+    NO_ROTATION,
+    ComposedRotation,
+    OntoRotation,
+    Rotation,
+    RowsRotation,
+    TurnRotation,
+    rotation_from_dict,
+)
+from symbolic_design.serialization.expressions import Json
 
 THETA = sp.Symbol("theta", real=True)
 
@@ -102,3 +113,50 @@ def test_composed_turns_by_the_first_then_the_second() -> None:
     composed = ComposedRotation(quarter_z, quarter_x)
     assert composed.matrix * sp.Matrix([1, 0, 0]) == sp.Matrix([0, 0, 1])
     assert composed.matrix == quarter_x.matrix * quarter_z.matrix
+
+
+#: Every form above that can be written: all but rows of sines and cosines, which a turn by an angle states instead.
+_WRITABLE = [
+    rotation for rotation in _EVERY_FORM if not (isinstance(rotation, RowsRotation) and rotation.matrix.has(sp.cos))
+]
+
+
+@pytest.mark.parametrize("rotation", _WRITABLE)
+def test_a_rotation_reads_back_in_the_form_it_was_stated_in(rotation: Rotation) -> None:
+    """Written as JSON and read, a rotation is of the same form, with the same matrix."""
+    again = rotation_from_dict(json.loads(json.dumps(rotation.to_dict())))
+    assert type(again) is type(rotation)
+    assert again.to_dict() == rotation.to_dict()
+    assert sp.simplify(again.matrix - rotation.matrix) == sp.zeros(3, 3)
+
+
+def test_rows_of_sines_cannot_be_written() -> None:
+    """Only exact numbers and square roots are written; a turn by an angle is written as its axis and angle."""
+    with pytest.raises(ValueError, match="cannot be written"):
+        RowsRotation(sp.rot_axis2(THETA)).to_dict()
+    assert TurnRotation(Axis.Y, THETA).to_dict() == {
+        "kind": "turn",
+        "axis": {"kind": "axis", "axis": "y"},
+        "angle": {"real": "theta"},
+    }
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        (
+            {"kind": "rows", "rows": [["1", "0", "0"], ["0", "1", "0"], ["0", "0", "-1"]]},
+            "cannot be shown to be a rotation",
+        ),
+        ({"kind": "rows", "rows": [["1", "0"], ["0", "1"]]}, "is not a rotation by three rows"),
+        ({"kind": "turn", "axis": {"kind": "axis", "axis": "z"}}, "is not a turn about an axis by an angle"),
+        ({"kind": "onto", "direction": {"kind": "up"}}, "is not a direction"),
+        ({"kind": "composed", "first": {"kind": "onto"}}, "is not one rotation and then another"),
+        ({"kind": "euler"}, "is not a rotation: its kind is none of turn, onto, rows, composed"),
+    ],
+    ids=["reflection", "two rows", "no angle", "unknown direction", "one rotation", "unknown kind"],
+)
+def test_what_is_not_a_rotation_is_refused(entry: Json, message: str) -> None:
+    """A rotation is read only in one of the package's forms, and rows are checked to be one."""
+    with pytest.raises(ValueError, match=message):
+        rotation_from_dict(entry)

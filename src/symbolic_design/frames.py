@@ -3,7 +3,9 @@
 A frame is the rigid motion taking a region's coordinates to the coordinates
 it is placed in: a turn, then a move. It is stated as a :class:`Frame`, a
 translation and a rotation in whichever form says it best
-(:mod:`~symbolic_design.rotations`), and keeps both as stated.
+(:mod:`~symbolic_design.rotations`), and keeps both as stated, so it is
+written as JSON as stated: ``{"translation": [...], "rotation": {...}}``,
+either left out when it is nothing.
 
 The matrix of a frame is the 4 by 4 homogeneous transform. Frames composed
 along an assembly are matrices only (:meth:`~symbolic_design.assembly.Assembly.frame`);
@@ -13,11 +15,13 @@ point back into one.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Self
 
 import sympy as sp
 
 from symbolic_design.exact import Value, as_expression
-from symbolic_design.rotations import NO_ROTATION, Rotation, is_rotation
+from symbolic_design.rotations import NO_ROTATION, Rotation, is_rotation, rotation_from_dict
+from symbolic_design.serialization.expressions import Json, read, written
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,36 @@ class Frame:
         turn = self.rotation.matrix
         rows = [[*turn.row(row), as_expression(self.translation[row])] for row in range(3)]
         return sp.ImmutableMatrix([*rows, [0, 0, 0, 1]])
+
+    def to_dict(self) -> dict[str, Json]:
+        """The translation, unless it is zero, and the rotation, unless it is none: ``{}`` for the identity."""
+        written_frame: dict[str, Json] = {}
+        translation = [as_expression(entry) for entry in self.translation]
+        if any(entry != 0 for entry in translation):
+            written_frame["translation"] = [written(entry) for entry in translation]
+        if self.rotation != NO_ROTATION:
+            written_frame["rotation"] = self.rotation.to_dict()
+        return written_frame
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The frame ``entry`` writes, no translation or no rotation where it has none.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a frame as :meth:`to_dict` writes one.
+        """
+        match entry:
+            case {**fields} if set(fields) <= {"translation", "rotation"}:
+                rotation = rotation_from_dict(fields["rotation"]) if "rotation" in fields else NO_ROTATION
+                match fields.get("translation", ["0", "0", "0"]):
+                    case [x, y, z]:
+                        return cls((read(x), read(y), read(z)), rotation)
+                    case translation:
+                        raise ValueError(f"{translation!r} is not a translation of three entries")
+            case _:
+                raise ValueError(f"{entry!r} is not a frame: an object of a translation and a rotation")
 
 
 #: The frame that neither turns nor moves.
