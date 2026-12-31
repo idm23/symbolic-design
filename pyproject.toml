@@ -80,3 +80,8 @@ convention = "numpy"
 [tool.pyright]
 include = ["src", "tests"]
 pythonVersion = "3.11"
+typeCheckingMode = "standard"
+# A suppression comment must not silence the checker: fix the code instead.
+enableTypeIgnoreComments = false
+# A bare generic (``list``, ``dict``, ``Callable``) is an implicit Any.
+reportMissingTypeArgument = "error"
