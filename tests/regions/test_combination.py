@@ -1,5 +1,6 @@
 """Combinations: two regions combined into one, in coordinates of its own, by both of their conditions."""
 
+import json
 import random
 from collections.abc import Sequence
 from fractions import Fraction
@@ -10,12 +11,14 @@ import sympy as sp
 from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
+from symbolic_design.directions import Axis
 from symbolic_design.exact import Value
 from symbolic_design.frames import IDENTITY, Frame
-from symbolic_design.regions.combination import Combination, Operation
-from symbolic_design.regions.primitives import Box, Cylinder, Sphere
+from symbolic_design.regions.combination import Combination, Operation, region_from_dict
+from symbolic_design.regions.primitives import Box, Cylinder, Frustum, Sphere
 from symbolic_design.regions.region import Region
-from symbolic_design.rotations import RowsRotation
+from symbolic_design.rotations import OntoRotation, RowsRotation
+from symbolic_design.serialization.expressions import Json
 from symbolic_design.substitution import substitute
 
 #: Exact rotations about z with rational entries, from Pythagorean triples, so that random frames stay rational.
@@ -179,3 +182,48 @@ def test_a_combination_needs_a_name_an_operation_and_a_rigid_frame() -> None:
     with pytest.raises(TypeError, match="combined by an Operation, not 'union'"):
         Combination("odd", cast("Operation", "union"), block, ball)
     assert Combination("plain", Operation.UNION, block, ball).frame == IDENTITY
+
+
+def test_a_combination_reads_back_with_the_regions_it_combines() -> None:
+    """A pole less a pin placed by both their sizes, and capped: the same conditions, in the same symbols."""
+    pole, pin, cap = Cylinder("pole"), Cylinder("pin"), Frustum("cap")
+    frame = Frame((0, 0, pole.length / 2 - pin.radius), OntoRotation(Axis.X))
+    pinned = Combination("pinned", Operation.DIFFERENCE, pole, pin, frame)
+    capped = Combination("capped", Operation.UNION, pinned, cap, Frame((0, 0, pole.length / 2)))
+    again = region_from_dict(json.loads(json.dumps(capped.to_dict())))
+    assert isinstance(again, Combination)
+    assert again.to_dict() == capped.to_dict()
+    assert again.closed_inside == capped.closed_inside
+    assert again.open_inside == capped.open_inside
+
+
+def test_a_region_used_twice_is_written_twice_and_read_as_one() -> None:
+    """A ball united with itself, moved: written in both places, read back as two balls with the one ball's symbols."""
+    ball = Sphere("ball")
+    pair = Combination("pair", Operation.UNION, ball, ball, Frame((3, 0, 0)))
+    written = pair.to_dict()
+    assert written["first"] == written["second"]
+    assert "frame" in written
+    assert region_from_dict(written).closed_inside == pair.closed_inside
+    assert "frame" not in Combination("same", Operation.UNION, ball, ball).to_dict()
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        ({"kind": "rounded", "name": "r", "id": "3f2a9c1e"}, "is not a region: its kind is none of box, sphere"),
+        (
+            {**Combination("cut", Operation.DIFFERENCE, Box("a"), Box("b")).to_dict(), "operation": "xor"},
+            "is not a combination of two regions",
+        ),
+        (
+            {**Combination("cut", Operation.DIFFERENCE, Box("a"), Box("b")).to_dict(), "first": {"kind": "box"}},
+            "is not a region of kind 'box'",
+        ),
+    ],
+    ids=["unknown kind", "unknown operation", "broken first"],
+)
+def test_what_is_not_a_region_is_refused(entry: Json, message: str) -> None:
+    """Only the kinds of region the package provides are read, a region of one's own by its own ``from_dict``."""
+    with pytest.raises(ValueError, match=message):
+        region_from_dict(entry)

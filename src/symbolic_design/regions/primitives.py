@@ -26,6 +26,9 @@ half-space is everything on or below the plane ``z = 0``; the empty region is
 nowhere, and is where a union of many regions starts. Where a primitive
 sits among other regions is not the primitive's business.
 
+A primitive is written as JSON by its kind, name and id, which make all its
+symbols again: ``{"kind": "cylinder", "name": "pin", "id": "3f2a9c1e"}``.
+
 A primitive is closed: the points on its boundary are in it. Being inside is
 a conjunction of polynomial inequalities in the coordinates and the
 dimensions, with no absolute values or square roots, so that the exact
@@ -34,12 +37,13 @@ the same conjunction with every inequality strict.
 """
 
 from dataclasses import dataclass, field
-from typing import TypeAlias
+from typing import Self, TypeAlias
 
 import sympy as sp
 from sympy.logic.boolalg import Boolean
 
 from symbolic_design.ids import check_id, new_id, owned
+from symbolic_design.serialization.expressions import Json
 
 
 @dataclass(frozen=True, eq=False)
@@ -69,6 +73,21 @@ class Box:
         """Strictly within half the width, depth and height of the centre: off every face."""
         return _strict(self.closed_inside)
 
+    def to_dict(self) -> dict[str, Json]:
+        """The box's kind, name and id: ``{"kind": "box", "name": ..., "id": ...}``."""
+        return _written("box", self)
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The box ``entry`` writes, with the symbols it had.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a box as :meth:`to_dict` writes one.
+        """
+        return cls(*_named("box", entry))
+
 
 @dataclass(frozen=True, eq=False)
 class Sphere:
@@ -94,6 +113,21 @@ class Sphere:
     def open_inside(self) -> Boolean:
         """Nearer than the radius to the centre: off the sphere's surface."""
         return _strict(self.closed_inside)
+
+    def to_dict(self) -> dict[str, Json]:
+        """The sphere's kind, name and id: ``{"kind": "sphere", "name": ..., "id": ...}``."""
+        return _written("sphere", self)
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The sphere ``entry`` writes, with the symbols it had.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a sphere as :meth:`to_dict` writes one.
+        """
+        return cls(*_named("sphere", entry))
 
 
 @dataclass(frozen=True, eq=False)
@@ -121,6 +155,21 @@ class Cylinder:
     def open_inside(self) -> Boolean:
         """Strictly within the radius of the axis and half the length of the centre: off the side and both ends."""
         return _strict(self.closed_inside)
+
+    def to_dict(self) -> dict[str, Json]:
+        """The cylinder's kind, name and id: ``{"kind": "cylinder", "name": ..., "id": ...}``."""
+        return _written("cylinder", self)
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The cylinder ``entry`` writes, with the symbols it had.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a cylinder as :meth:`to_dict` writes one.
+        """
+        return cls(*_named("cylinder", entry))
 
 
 @dataclass(frozen=True, eq=False)
@@ -162,6 +211,21 @@ class Frustum:
         """Strictly within the radius at its height and half the length of the centre: off the side and both ends."""
         return _strict(self.closed_inside)
 
+    def to_dict(self) -> dict[str, Json]:
+        """The frustum's kind, name and id: ``{"kind": "frustum", "name": ..., "id": ...}``."""
+        return _written("frustum", self)
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The frustum ``entry`` writes, with the symbols it had.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a frustum as :meth:`to_dict` writes one.
+        """
+        return cls(*_named("frustum", entry))
+
 
 @dataclass(frozen=True, eq=False)
 class HalfSpace:
@@ -190,6 +254,21 @@ class HalfSpace:
     def open_inside(self) -> Boolean:
         """Below the plane: off it."""
         return sp.Lt(self.z, 0)
+
+    def to_dict(self) -> dict[str, Json]:
+        """The half-space's kind, name and id: ``{"kind": "half_space", "name": ..., "id": ...}``."""
+        return _written("half_space", self)
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The half-space ``entry`` writes, with the symbols it had.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not a half-space as :meth:`to_dict` writes one.
+        """
+        return cls(*_named("half_space", entry))
 
 
 @dataclass(frozen=True, eq=False)
@@ -220,6 +299,21 @@ class Empty:
     def open_inside(self) -> Boolean:
         """Never."""
         return sp.false
+
+    def to_dict(self) -> dict[str, Json]:
+        """The empty region's kind, name and id: ``{"kind": "empty", "name": ..., "id": ...}``."""
+        return _written("empty", self)
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The empty region ``entry`` writes, with the symbols it had.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not an empty region as :meth:`to_dict` writes one.
+        """
+        return cls(*_named("empty", entry))
 
 
 #: Any of the primitives.
@@ -261,3 +355,25 @@ def _make(primitive: Primitive, *dimensions: str) -> None:
         object.__setattr__(primitive, coordinate, owned(primitive.name, primitive.id, coordinate, positive=False))
     for dimension in dimensions:
         object.__setattr__(primitive, dimension, owned(primitive.name, primitive.id, dimension, positive=True))
+
+
+def _written(kind: str, primitive: Primitive) -> dict[str, Json]:
+    """``primitive``, of ``kind``, as JSON: its kind, name and id."""
+    return {"kind": kind, "name": primitive.name, "id": primitive.id}
+
+
+def _named(kind: str, entry: Json) -> tuple[str, str]:
+    """The name and the id of the primitive of ``kind`` ``entry`` writes.
+
+    Raises
+    ------
+    ValueError
+        When ``entry`` is not a primitive of ``kind`` as :func:`_written` writes one.
+    """
+    match entry:
+        case {"kind": str(written_kind), "name": str(name), "id": str(made_id)} if (
+            written_kind == kind and len(entry) == 3
+        ):
+            return name, made_id
+        case _:
+            raise ValueError(f"{entry!r} is not a region of kind {kind!r}: its kind, name and id")

@@ -4,6 +4,7 @@ import random
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Self
 
 import pytest
 import sympy as sp
@@ -11,9 +12,11 @@ from sympy.logic.boolalg import Boolean
 
 from symbolic_design.assembly import Assembly
 from symbolic_design.frames import Frame
+from symbolic_design.ids import new_id
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Sphere
 from symbolic_design.rotations import RowsRotation
+from symbolic_design.serialization.expressions import Json
 from symbolic_design.substitution import substitute
 from symbolic_design.views.shader import fragment_shader
 from symbolic_design.views.viewer import viewer
@@ -26,6 +29,7 @@ class _Rounded:
     """A region of degree four: the superellipsoid x^4 + y^4 + z^4 <= 1."""
 
     name: str
+    id: str = field(default_factory=new_id)
     x: sp.Dummy = field(default_factory=lambda: sp.Dummy("rounded.x", real=True))
     y: sp.Dummy = field(default_factory=lambda: sp.Dummy("rounded.y", real=True))
     z: sp.Dummy = field(default_factory=lambda: sp.Dummy("rounded.z", real=True))
@@ -39,6 +43,19 @@ class _Rounded:
     def open_inside(self) -> Boolean:
         """Within the surface."""
         return sp.Lt(self.x**4 + self.y**4 + self.z**4, 1)
+
+    def to_dict(self) -> dict[str, Json]:
+        """Its kind, name and id."""
+        return {"kind": "rounded", "name": self.name, "id": self.id}
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The a rounded cube ``entry`` writes."""
+        match entry:
+            case {"kind": "rounded", "name": str(name), "id": str(made_id)}:
+                return cls(name, made_id)
+            case _:
+                raise ValueError(f"{entry!r} is not a rounded cube")
 
 
 def _drilled() -> tuple[Assembly, dict[sp.Symbol, float]]:

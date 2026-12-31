@@ -4,6 +4,7 @@ import math
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Self
 
 import numpy as np
 import pytest
@@ -12,8 +13,10 @@ from sympy.logic.boolalg import Boolean
 
 from symbolic_design.exact import Value
 from symbolic_design.frames import Frame
+from symbolic_design.ids import new_id
 from symbolic_design.regions.combination import Combination, Operation
 from symbolic_design.regions.primitives import Box, Cylinder, Empty, Sphere
+from symbolic_design.serialization.expressions import Json
 from symbolic_design.views.mesh import Mesh, mesh
 
 #: A combination with values for its sizes.
@@ -25,6 +28,7 @@ class _Below:
     """A region that is neither a primitive nor a combination: everything below the plane z = 0."""
 
     name: str
+    id: str = field(default_factory=new_id)
     x: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.x", real=True))
     y: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.y", real=True))
     z: sp.Dummy = field(default_factory=lambda: sp.Dummy("below.z", real=True))
@@ -38,6 +42,19 @@ class _Below:
     def open_inside(self) -> Boolean:
         """Strictly below the plane."""
         return sp.Lt(self.z, 0)
+
+    def to_dict(self) -> dict[str, Json]:
+        """Its kind, name and id."""
+        return {"kind": "below", "name": self.name, "id": self.id}
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The everything below a plane ``entry`` writes."""
+        match entry:
+            case {"kind": "below", "name": str(name), "id": str(made_id)}:
+                return cls(name, made_id)
+            case _:
+                raise ValueError(f"{entry!r} is not everything below a plane")
 
 
 def _volume(surface: Mesh) -> float:

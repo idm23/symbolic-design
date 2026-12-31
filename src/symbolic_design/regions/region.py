@@ -14,6 +14,9 @@ another is a relation between their coordinates, held by whatever relates
 them (an assembly, a combination of regions): a frame
 (:mod:`~symbolic_design.frames`), the rigid motion taking the region's
 coordinates to the coordinates it is placed in.
+
+A region writes itself as JSON, and is made again from what it wrote
+(:mod:`~symbolic_design.serialization.serializable`), with the symbols it had.
 """
 
 from typing import Protocol
@@ -21,13 +24,20 @@ from typing import Protocol
 import sympy as sp
 from sympy.logic.boolalg import Boolean
 
+from symbolic_design.serialization.serializable import JsonSerializable
 
-class Region(Protocol):
+
+class Region(JsonSerializable, Protocol):
     """A region of space, described in coordinates of its own."""
 
     @property
     def name(self) -> str:
         """A label for reading, not an identity: two regions named alike are two regions."""
+        ...
+
+    @property
+    def id(self) -> str:
+        """What makes the region's symbols its own (:mod:`~symbolic_design.ids`), and names it in an assembly."""
         ...
 
     @property

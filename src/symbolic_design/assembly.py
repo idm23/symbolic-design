@@ -17,17 +17,28 @@ to a region, each edge's frame followed by its joint's motion, and
 :meth:`Assembly.closed_inside` and :meth:`Assembly.open_inside` say what
 being in the region, and in its interior, is in the assembly's coordinates,
 by substituting for the region's own.
+
+An assembly is written as JSON with its edges in the order they were placed,
+each with the region it places written inside it, and the region it is on
+named by that region's id, which is why no two regions placed in an assembly
+share an id: ``{"kind": "assembly", "name": ..., "id": ..., "edges":
+[{"child": {...}, "on": "3f2a9c1e", "frame": {...}, "joint": {...}}]}``. An
+edge on the assembly itself has no ``"on"``, and one with the identity frame,
+or no joint, no ``"frame"`` or ``"joint"``.
 """
 
 from dataclasses import dataclass, field
+from typing import Self
 
 import sympy as sp
 from sympy.logic.boolalg import Boolean
 
-from symbolic_design.frames import Frame, as_frame, into_frame
+from symbolic_design.frames import IDENTITY, Frame, as_frame, into_frame
 from symbolic_design.ids import check_id, new_id, owned
-from symbolic_design.joints import Joint
+from symbolic_design.joints import Joint, joint_from_dict
+from symbolic_design.regions.combination import region_from_dict
 from symbolic_design.regions.region import Region
+from symbolic_design.serialization.expressions import Json
 from symbolic_design.substitution import substitute
 
 
@@ -96,12 +107,15 @@ class Assembly:
         Raises
         ------
         ValueError
-            When ``child`` is already placed, ``on`` is not, ``joint`` already
-            moves another region, or the joint's motion is not a rigid frame
+            When ``child`` is already placed, or another region with its id
+            is, ``on`` is not placed, ``joint`` already moves another region,
+            or the joint's motion is not a rigid frame
             (:func:`~symbolic_design.frames.as_frame`).
         """
         if child in self._edges:
             raise ValueError(f"{child.name} is already placed in {self.name}")
+        if any(region.id == child.id for region in self._edges):
+            raise ValueError(f"a region with {child.name}'s id, {child.id}, is already placed in {self.name}")
         if on is not None and on not in self._edges:
             raise ValueError(f"place {on.name} in {self.name} before placing on it")
         if joint is not None:
@@ -109,6 +123,31 @@ class Assembly:
                 raise ValueError(f"{joint.name} already moves a region of {self.name}")
             as_frame(joint.motion)
         self._edges[child] = Edge(self if on is None else on, child, frame, joint)
+
+    def to_dict(self) -> dict[str, Json]:
+        """The assembly, and its edges in the order they were placed, each with its region written inside it."""
+        edges: list[Json] = [_written(edge) for edge in self.edges]
+        return {"kind": "assembly", "name": self.name, "id": self.id, "edges": edges}
+
+    @classmethod
+    def from_dict(cls, entry: Json) -> Self:
+        """The assembly ``entry`` writes, its regions placed again by their edges, with the symbols they had.
+
+        Raises
+        ------
+        ValueError
+            When ``entry`` is not an assembly as :meth:`to_dict` writes one,
+            or an edge is on a region not placed before it, or a region or
+            joint is of a kind the package does not provide.
+        """
+        match entry:
+            case {"kind": "assembly", "name": str(name), "id": str(made_id), "edges": [*edges]} if len(entry) == 4:
+                assembly = cls(name, made_id)
+                for edge in edges:
+                    _place(assembly, edge)
+                return assembly
+            case _:
+                raise ValueError(f"{entry!r} is not an assembly: its kind, name, id and edges")
 
     def frame(self, region: Region) -> sp.ImmutableMatrix:
         """The frame taking ``region``'s coordinates to the assembly's: the edges' placements from the assembly down.
@@ -165,3 +204,41 @@ class Assembly:
         if region not in self._edges:
             raise ValueError(f"{region.name} is not placed in {self.name}")
         return self._edges[region]
+
+
+def _written(edge: Edge) -> dict[str, Json]:
+    """``edge`` as JSON: its region, the id of the region it is on, its frame and its joint, each if it has one."""
+    written: dict[str, Json] = {"child": edge.child.to_dict()}
+    if not isinstance(edge.parent, Assembly):
+        written["on"] = edge.parent.id
+    if edge.frame != IDENTITY:
+        written["frame"] = edge.frame.to_dict()
+    if edge.joint is not None:
+        written["joint"] = edge.joint.to_dict()
+    return written
+
+
+def _place(assembly: Assembly, edge: Json) -> None:
+    """Place in ``assembly`` the region ``edge`` writes, as it writes.
+
+    Raises
+    ------
+    ValueError
+        When ``edge`` is not an edge as :func:`_written` writes one, or is on
+        a region not placed in ``assembly`` before it.
+    """
+    match edge:
+        case {"child": child, **rest} if set(rest) <= {"on", "frame", "joint"}:
+            placed = {region.id: region for region in assembly.regions}
+            match rest.get("on"):
+                case None:
+                    on = None
+                case str(parent) if parent in placed:
+                    on = placed[parent]
+                case parent:
+                    raise ValueError(f"an edge is on {parent!r}, which is no region placed before it")
+            frame = Frame.from_dict(rest["frame"]) if "frame" in rest else IDENTITY
+            joint = joint_from_dict(rest["joint"]) if "joint" in rest else None
+            assembly.place(region_from_dict(child), frame, on, joint=joint)
+        case _:
+            raise ValueError(f"{edge!r} is not an edge: a child, and what it is on, its frame and its joint if any")
